@@ -4831,7 +4831,7 @@ export class VehiculosComponent {
                       <span class="ax-persona-txt"><small>Persona asignada</small><b>{{ (actNombrePersona(f.persona) | titlecase) || 'Sin persona asignada' }}</b></span>
                       <ico class="ax-op-chev" n="chevright"></ico>
                     </button>
-                    <button class="ax-grande ax-verde" (click)="actConfirmar(f)"><ico n="check"></ico>Está aquí</button>
+                    <button class="ax-grande ax-verde" (click)="actConfirmar(f)"><ico n="check"></ico>Guardar</button>
                     <button class="ax-texto-btn" (click)="f.baja=true">Está dañado u obsoleto · dar de baja</button>
                     <button class="ax-texto-btn ax-texto-chico" *ngIf="f.b.etiqueta" (click)="retirarEtiqueta(f.b)">Retirar la etiqueta {{ f.b.etiqueta }}</button>
                   </ng-container>
