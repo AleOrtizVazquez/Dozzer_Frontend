@@ -655,6 +655,94 @@ export class ElegirComponent {
               <p class="ax-vacio" *ngIf="!app.vhCargando && !app.vhListaFiltrada.length">{{ app.vhLista.length ? 'No hay vehículos con ese filtro.' : 'Todavía no hay vehículos. Importa el Excel o agrega uno.' }}</p>
             </ng-container>
 
+            <!-- ============ ETIQUETADO QR (administrador de flota) ============ -->
+            <ng-container *ngIf="app.vh==='etiquetas' && app.esAdminFlotaUi">
+              <div class="vx-head">
+                <div><h1>Etiquetado QR</h1><p>Cada unidad lleva su QR para el Pit Stop, préstamos y cambios de titular.</p></div>
+                <div class="vx-head-acc">
+                  <button class="vx-btn" (click)="app.vhEscanearQr('etiquetar')" [disabled]="!app.vhLista.length"><ico n="camera"></ico><span>Escanear pegadas</span></button>
+                </div>
+              </div>
+
+              <ng-container *ngIf="app.vhEtqConteo as C">
+                <div class="ve-hero">
+                  <div class="vx-ring ve-ring">
+                    <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg s-verde" stroke-dasharray="326.7" [attr.stroke-dashoffset]="326.7 * (1 - C.pct / 100)"/></svg>
+                    <span><b>{{ C.pct }}%</b><small>listo</small></span>
+                  </div>
+                  <div class="ve-hero-txt">
+                    <b *ngIf="C.listas < C.total">{{ C.listas }} de {{ C.total }} unidades etiquetadas</b>
+                    <b *ngIf="C.total && C.listas === C.total">¡Toda la flota está etiquetada! 🎉</b>
+                    <small *ngIf="C.listas < C.total">Faltan {{ C.total - C.listas }}. Cuando alguien cambie de unidad, la escanea y elige “Ahora soy el titular”: te llega el aviso.</small>
+                    <div class="ve-pasos">
+                      <button [class.on]="app.vhEtqFiltro==='imprimir'" (click)="app.vhEtqCambiarFiltro('imprimir')"><i>1</i><span><b>Imprime</b><small>{{ C.imprimir }} sin etiqueta</small></span></button>
+                      <button [class.on]="app.vhEtqFiltro==='pegar'" (click)="app.vhEtqCambiarFiltro('pegar')"><i>2</i><span><b>Pega</b><small>{{ C.pegar }} impresas</small></span></button>
+                      <button [class.on]="app.vhEtqFiltro==='listas'" (click)="app.vhEtqCambiarFiltro('listas')"><i>3</i><span><b>Escanea</b><small>{{ C.listas }} confirmadas</small></span></button>
+                    </div>
+                  </div>
+                </div>
+              </ng-container>
+
+              <div class="ve-barra">
+                <div class="ax-buscar"><ico n="search"></ico><input [(ngModel)]="app.vhEtqQ" placeholder="Placas, modelo, responsable…"></div>
+                <div class="ax-seg ve-seg" title="Se recuerda en este equipo">
+                  <button [class.on]="app.formatoEtiquetas==='rollo'" (click)="app.cambiarFormatoEtq('rollo')"><ico n="printer"></ico>Impresora de etiquetas</button>
+                  <button [class.on]="app.formatoEtiquetas==='carta'" (click)="app.cambiarFormatoEtq('carta')">Hoja carta</button>
+                </div>
+              </div>
+
+              <div class="vx-filtros">
+                <button [class.on]="app.vhEtqFiltro==='imprimir'" (click)="app.vhEtqCambiarFiltro('imprimir')">Sin etiqueta <small>{{ app.vhEtqConteo.imprimir }}</small></button>
+                <button [class.on]="app.vhEtqFiltro==='pegar'" (click)="app.vhEtqCambiarFiltro('pegar')">Por pegar <small>{{ app.vhEtqConteo.pegar }}</small></button>
+                <button class="f-verde" [class.on]="app.vhEtqFiltro==='listas'" (click)="app.vhEtqCambiarFiltro('listas')"><i></i>Etiquetadas <small>{{ app.vhEtqConteo.listas }}</small></button>
+                <button [class.on]="app.vhEtqFiltro==='todas'" (click)="app.vhEtqCambiarFiltro('todas')">Todas <small>{{ app.vhEtqConteo.total }}</small></button>
+              </div>
+
+              <div class="ve-guia" *ngIf="app.vhEtqFiltro==='pegar' && app.vhEtqConteo.pegar">
+                <span>📍</span>
+                <div><b>Pégala dentro de la unidad</b>, en el parabrisas del lado del copiloto o en el marco de la puerta del conductor, donde no le dé el sol directo. Luego toca <b>Escanear pegadas</b> y pasa el celular por cada una.</div>
+              </div>
+
+              <div class="cal-cargando" *ngIf="app.vhCargando && !app.vhLista.length"><div class="loader-ring"></div></div>
+
+              <div class="ve-lista" *ngIf="app.vhEtqLista.length">
+                <label class="ve-fila ve-fila-todos">
+                  <input type="checkbox" [checked]="app.vhEtqTodosSel" (change)="app.vhEtqAlternarTodos()">
+                  <span>Seleccionar {{ app.vhEtqLista.length === 1 ? 'la unidad' : 'las ' + app.vhEtqLista.length }}</span>
+                </label>
+                <div class="ve-fila" *ngFor="let v of app.vhEtqLista; trackBy: app.trackVeh" [class.sel]="app.vhEtqSel.has(v.id_vehiculo)" [ngClass]="'e-' + app.vhEtqEstado(v)">
+                  <input type="checkbox" [checked]="app.vhEtqSel.has(v.id_vehiculo)" (change)="app.vhEtqAlternar(v)" [attr.aria-label]="'Seleccionar ' + v.placas">
+                  <div class="ve-info" (click)="app.vhEtqAlternar(v)">
+                    <span class="vx-placa">{{ v.placas }}</span>
+                    <div>
+                      <b>{{ ((v.marca || '') + ' ' + (v.modelo || '')) | titlecase }}<ng-container *ngIf="v.numero_economico"> · Eco {{ v.numero_economico }}</ng-container></b>
+                      <small><ico n="user"></ico>{{ (v.responsable_nombre | titlecase) || 'Sin titular' }}<ng-container *ngIf="v.sede_nombre"> · {{ v.sede_nombre | titlecase }}</ng-container></small>
+                    </div>
+                  </div>
+                  <span class="ve-chip" [ngClass]="'c-' + app.vhEtqEstado(v)">
+                    <ng-container [ngSwitch]="app.vhEtqEstado(v)">
+                      <ng-container *ngSwitchCase="'imprimir'">Sin etiqueta</ng-container>
+                      <ng-container *ngSwitchCase="'pegar'">Impresa {{ v.etiqueta_impresa | date:'d MMM' }}</ng-container>
+                      <ng-container *ngSwitchCase="'listas'">✓ {{ v.etiqueta_fecha | date:'d MMM' }}</ng-container>
+                    </ng-container>
+                  </span>
+                  <div class="ve-acc">
+                    <button class="ve-ico" (click)="app.vhEtqImprimir([v])" [title]="app.vhEtqEstado(v)==='imprimir' ? 'Imprimir etiqueta' : 'Reimprimir etiqueta'"><ico n="printer"></ico></button>
+                    <button class="ve-ico" *ngIf="app.vhEtqEstado(v)!=='imprimir'" (click)="app.vhEtqNueva(v)" title="Etiqueta dañada o perdida: generar una nueva"><ico n="trash"></ico></button>
+                  </div>
+                </div>
+              </div>
+              <p class="ax-vacio" *ngIf="!app.vhCargando && !app.vhEtqLista.length">
+                {{ !app.vhLista.length ? 'Todavía no hay vehículos en la flota.' : app.vhEtqFiltro==='imprimir' ? 'Todas las unidades ya tienen su etiqueta impresa. 👍' : app.vhEtqFiltro==='pegar' ? 'No hay etiquetas pendientes de pegar.' : 'No hay unidades con ese filtro.' }}
+              </p>
+
+              <div class="ve-flotante" *ngIf="app.vhEtqSel.size">
+                <span><b>{{ app.vhEtqSel.size }}</b> {{ app.vhEtqSel.size === 1 ? 'seleccionada' : 'seleccionadas' }}</span>
+                <button class="ve-flot-sec" (click)="app.vhEtqSel.clear()">Quitar</button>
+                <button class="ve-flot-pri" [disabled]="app.vhEtqImprimiendo" (click)="app.vhEtqImprimir(app.vhLista.filter(app.vhEtqEnSel))"><ico n="printer"></ico>{{ app.vhEtqImprimiendo ? 'Preparando…' : 'Imprimir etiquetas' }}</button>
+              </div>
+            </ng-container>
+
             <!-- ============ MI VEHÍCULO (responsable) ============ -->
             <ng-container *ngIf="app.vh==='mio'">
               <div class="vx-hola">
@@ -1192,11 +1280,27 @@ export class ElegirComponent {
               <div class="ax-hoja" (click)="$event.stopPropagation()">
                 <button class="ax-cerrar" (click)="app.vhCerrarEscaner()" aria-label="Cerrar">×</button>
                 <div class="ax-hoja-cuerpo ax-hoja-sola">
-                  <h2>Escanea el QR del vehículo</h2>
-                  <p class="ax-texto-hoja">Está pegado dentro de la unidad.</p>
-                  <div class="ax-video vx-video"><video id="vh-cam" playsinline muted></video><span class="ax-mira"></span></div>
-                  <div class="ax-escribir"><input [(ngModel)]="S.codigo" placeholder="O escribe el código del QR" (keydown.enter)="app.vhBuscarQr(S.codigo)"><button [disabled]="!(S.codigo || '').trim()" (click)="app.vhBuscarQr(S.codigo)">Buscar</button></div>
+                  <ng-container *ngIf="S.modo!=='etiquetar'">
+                    <h2>Escanea el QR del vehículo</h2>
+                    <p class="ax-texto-hoja">Está pegado dentro de la unidad.</p>
+                  </ng-container>
+                  <ng-container *ngIf="S.modo==='etiquetar'">
+                    <h2>Confirma las etiquetas pegadas</h2>
+                    <p class="ax-texto-hoja">Escanea una unidad tras otra; la cámara sigue abierta.</p>
+                    <div class="ve-esc-marcador">
+                      <div><b>{{ S.hechos }}</b><small>en esta vuelta</small></div>
+                      <div><b>{{ app.vhEtqConteo.listas }}<i>/{{ app.vhEtqConteo.total }}</i></b><small>etiquetadas</small></div>
+                    </div>
+                  </ng-container>
+                  <div class="ax-video vx-video ve-video"><video id="vh-cam" playsinline muted></video><span class="ax-mira"></span>
+                    <div class="ve-esc-ok" *ngIf="S.modo==='etiquetar' && S.ultimo as U" [class.ya]="U.ya">
+                      <span>{{ U.ya ? '↺' : '✓' }}</span>
+                      <div><b>{{ U.placas }}</b><small>{{ U.ya ? 'Ya estaba etiquetada' : 'Etiqueta confirmada' }}</small></div>
+                    </div>
+                  </div>
+                  <div class="ax-escribir"><input [(ngModel)]="S.codigo" placeholder="O escribe el código del QR" (keydown.enter)="app.vhLeerCodigo(S.codigo)"><button [disabled]="!(S.codigo || '').trim()" (click)="app.vhLeerCodigo(S.codigo)">{{ S.modo==='etiquetar' ? 'Confirmar' : 'Buscar' }}</button></div>
                   <p class="ax-error" *ngIf="S.error">{{ S.error }}</p>
+                  <button class="ax-grande ax-verde" *ngIf="S.modo==='etiquetar'" (click)="app.vhCerrarEscaner()"><ico n="check"></ico>Terminar</button>
                 </div>
               </div>
             </div>
@@ -1806,6 +1910,71 @@ export class ElegirComponent {
       .vx-head-acc .vx-btn span{display:none}.vx-head-acc .vx-btn{width:46px;padding:0;justify-content:center}
     }
 
+    /* ===== ETIQUETADO QR DE VEHÍCULOS ===== */
+    .ve-hero{display:flex;align-items:center;gap:20px;background:linear-gradient(135deg,#14243a,#244c78);color:#fff;border-radius:24px;padding:20px 22px;margin-bottom:14px;box-shadow:0 14px 34px #17263d30;animation:fadeUp .25s ease backwards}
+    .ve-ring{width:116px;height:116px}
+    .ve-ring .bg{stroke:#ffffff22}.ve-ring>span b{color:#fff;font-size:26px}.ve-ring>span small{color:#b9c8dc}
+    .ve-hero-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+    .ve-hero-txt>b{font-size:19px;letter-spacing:-.01em}
+    .ve-hero-txt>small{font-size:13.5px;color:#c6d3e3;line-height:1.45}
+    .ve-pasos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+    .ve-pasos button{display:flex;align-items:center;gap:9px;border:0;border-radius:14px;background:#ffffff14;color:#fff;padding:10px;font-family:inherit;text-align:left;cursor:pointer;transition:background .15s,transform .12s}
+    .ve-pasos button:hover{background:#ffffff22}.ve-pasos button:active{transform:scale(.97)}
+    .ve-pasos button.on{background:#fff;color:#14243a}
+    .ve-pasos i{width:28px;height:28px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:14px;background:#ffffff26}
+    .ve-pasos button.on i{background:#2bb673;color:#fff}
+    .ve-pasos span{display:flex;flex-direction:column;min-width:0}.ve-pasos b{font-size:14px}
+    .ve-pasos small{font-size:11.5px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ve-barra{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+    .ve-barra .ax-buscar{flex:1;margin:0;min-height:48px}
+    .ve-seg{grid-template-columns:auto auto;margin:0;flex-shrink:0}
+    .ve-seg button{height:40px;padding:0 12px;font-size:13.5px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+    .ve-seg ico{width:16px;height:16px}
+    .ve-guia{display:flex;gap:12px;align-items:flex-start;background:#eef5fd;color:#2a4566;border-radius:14px;padding:12px 14px;margin:0 0 12px;font-size:14px;line-height:1.45}
+    .ve-guia>span{font-size:20px;line-height:1}
+    .ve-lista{background:#fff;border-radius:20px;box-shadow:0 1px 2px #17263d0f,0 6px 18px #17263d0d;overflow:hidden;margin-bottom:90px}
+    .ve-fila{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid #eef2f6;transition:background .12s}
+    .ve-fila:first-child{border-top:0}
+    .ve-fila.sel{background:#f1f6fd}
+    .ve-fila input[type=checkbox]{width:20px;height:20px;accent-color:#244c78;flex-shrink:0;cursor:pointer}
+    .ve-fila-todos{background:#f7f9fc;font-size:13.5px;font-weight:700;color:#53657c;cursor:pointer}
+    .ve-info{flex:1;min-width:0;display:flex;align-items:center;gap:12px;cursor:pointer}
+    .ve-info>div{min-width:0;display:flex;flex-direction:column;gap:2px}
+    .ve-info b{font-size:14.5px;color:#14243a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ve-info small{font-size:12.5px;color:#7b889a;display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ve-info small ico{width:13px;height:13px;flex-shrink:0}
+    .ve-chip{flex-shrink:0;font-size:12px;font-weight:800;border-radius:999px;padding:5px 10px;white-space:nowrap}
+    .ve-chip.c-imprimir{background:#fdecec;color:#b23a40}
+    .ve-chip.c-pegar{background:#fdf0dc;color:#a8650f}
+    .ve-chip.c-listas{background:#e6f6ee;color:#1d8a55}
+    .ve-acc{display:flex;gap:4px;flex-shrink:0}
+    .ve-ico{width:38px;height:38px;border:0;border-radius:11px;background:#f1f4f8;color:#41546b;display:grid;place-items:center;cursor:pointer}
+    .ve-ico:hover{background:#e3e9f1}.ve-ico ico{width:18px;height:18px}
+    .ve-flotante{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:10px;background:#14243a;color:#fff;border-radius:18px;padding:8px 8px 8px 18px;box-shadow:0 18px 44px #0b172859;animation:fadeUp .2s ease backwards;max-width:calc(100vw - 24px)}
+    .ve-flotante>span{font-size:14px;white-space:nowrap}
+    .ve-flot-sec{border:0;background:transparent;color:#b9c8dc;font-family:inherit;font-weight:700;font-size:14px;padding:0 8px;height:44px;cursor:pointer}
+    .ve-flot-pri{border:0;background:#2bb673;color:#fff;font-family:inherit;font-weight:800;font-size:15px;border-radius:13px;height:44px;padding:0 16px;display:inline-flex;align-items:center;gap:8px;cursor:pointer;white-space:nowrap}
+    .ve-flot-pri ico{width:18px;height:18px}.ve-flot-pri:disabled{opacity:.6}
+    .ve-esc-marcador{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+    .ve-esc-marcador div{background:#f3f6fa;border-radius:14px;padding:10px;text-align:center}
+    .ve-esc-marcador b{display:block;font-size:24px;color:#14243a;font-weight:800}.ve-esc-marcador b i{font-style:normal;font-size:15px;color:#8a97a8}
+    .ve-esc-marcador small{font-size:12px;color:#7b889a;font-weight:700}
+    .ve-video{position:relative}
+    .ve-esc-ok{position:absolute;left:10px;right:10px;bottom:10px;display:flex;align-items:center;gap:12px;background:#1d8a55;color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 8px 24px #0005;animation:fadeUp .2s ease backwards}
+    .ve-esc-ok.ya{background:#41546b}
+    .ve-esc-ok>span{width:34px;height:34px;border-radius:50%;background:#ffffff2e;display:grid;place-items:center;font-size:19px;font-weight:900}
+    .ve-esc-ok b{display:block;font-family:"SFMono-Regular",Consolas,monospace;font-size:17px;letter-spacing:.05em}.ve-esc-ok small{font-size:12.5px;opacity:.85}
+    @media(max-width:600px){
+      .ve-hero{flex-direction:column;align-items:stretch;text-align:left;gap:14px;padding:18px}
+      .ve-ring{width:96px;height:96px;align-self:center}
+      .ve-pasos{gap:6px}.ve-pasos button{flex-direction:column;align-items:flex-start;gap:6px;padding:9px}
+      .ve-barra{flex-direction:column;align-items:stretch}.ve-seg{width:100%}
+      .ve-fila{flex-wrap:wrap;gap:8px 10px}
+      .ve-info{flex:1 1 calc(100% - 40px)}
+      .ve-chip{margin-left:30px}.ve-acc{margin-left:auto}
+      .ve-flotante>span{display:none}
+    }
+
     /* ===== PIT STOP ===== */
     .ps{position:fixed;inset:0;z-index:300;background:radial-gradient(900px 600px at 50% -10%,#24406a 0%,#14243a 55%,#0d1828 100%);color:#fff;display:flex;flex-direction:column;overflow-y:auto;animation:fadeIn .2s ease both;
       padding:max(12px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom))}
@@ -2124,6 +2293,10 @@ export class VehiculosComponent {
             </button>
             <button class="nav-item" *ngIf="esAdminFlotaUi" [class.active]="section==='vehiculos' && vh==='flota'" (click)="irVeh('flota')">
               <span class="nav-icon"><ico n="car"></ico></span><span>Flota</span>
+            </button>
+            <button class="nav-item" *ngIf="esAdminFlotaUi" [class.active]="section==='vehiculos' && vh==='etiquetas'" (click)="irVeh('etiquetas')">
+              <span class="nav-icon"><ico n="qr"></ico></span><span>Etiquetado QR</span>
+              <span class="nav-badge" *ngIf="vhLista.length && vhEtqConteo.listas < vhEtqConteo.total">{{ vhEtqConteo.total - vhEtqConteo.listas }}</span>
             </button>
             <button class="nav-item" [class.active]="section==='vehiculos' && vh==='mio'" (click)="irVeh('mio')">
               <span class="nav-icon"><ico n="gauge"></ico></span><span>Mi vehículo</span>
@@ -9605,8 +9778,8 @@ export class AppComponent {
     if (this.section === 'anual' && ui.cl) this.reanudar = ui;
     // Vehículos: vuelve a la misma pantalla (inicio, flota, mi vehículo o podio)
     if (ui.s === 'vehiculos') {
-      const v = ['inicio', 'flota', 'mio', 'podio'].includes(ui.vh) ? ui.vh : 'mio';
-      if ((v === 'inicio' || v === 'flota') && !this.esAdminFlotaUi) {
+      const v = ['inicio', 'flota', 'etiquetas', 'mio', 'podio'].includes(ui.vh) ? ui.vh : 'mio';
+      if ((v === 'inicio' || v === 'flota' || v === 'etiquetas') && !this.esAdminFlotaUi) {
         // Puede ser administrador de flota solo por su perfil: se decide cuando llegue
         this.section = 'vehiculos'; this.grupoMenu = 'vehiculos'; this.vh = v; this.vhRestaurando = true;
       } else this.irVeh(v);
@@ -12481,7 +12654,7 @@ export class AppComponent {
   // El componente de Vehículos recibe la app completa
   get appRef(): AppComponent { return this; }
   vhPerfil: any = null;
-  vh: 'inicio' | 'flota' | 'mio' | 'podio' = 'inicio';
+  vh: 'inicio' | 'flota' | 'etiquetas' | 'mio' | 'podio' = 'inicio';
   vhDec: any = null;
   vhLista: any[] = [];
   vhCargando = false;
@@ -12575,7 +12748,7 @@ export class AppComponent {
         if (this.vhPerfil.admin && !this.vhDec) this.cargarDecisiones();
         if (this.vhRestaurando) { this.vhRestaurando = false; if (this.section === 'vehiculos' && this.vhPerfil.admin) this.irVeh(this.vh); }
         if (this.section === 'vehiculos' && this.vh === 'inicio' && !this.vhPerfil.admin) this.vh = this.vhPerfil.vehiculos?.length ? 'mio' : 'podio';
-        if (this.section === 'vehiculos' && this.vh === 'flota' && !this.vhPerfil.admin) this.vh = 'mio';
+        if (this.section === 'vehiculos' && (this.vh === 'flota' || this.vh === 'etiquetas') && !this.vhPerfil.admin) this.vh = 'mio';
       },
       error: () => {
         if (!this.vhPerfil) this.vhPerfil = { admin: this.esAdminFlotaUi, vehiculos: [], yo: null };
@@ -12602,7 +12775,8 @@ export class AppComponent {
     this.vhMenuFlota = false;
     if (!this.vhPerfil || v === 'mio') this.cargarPerfilVeh();
     if (v === 'inicio') { this.cargarDecisiones(); if (!this.vhLista.length) this.cargarFlota(); }
-    if (v === 'flota') this.cargarFlota();
+    if (v === 'flota' || v === 'etiquetas') this.cargarFlota();
+    if (v === 'etiquetas') this.vhEtqSel.clear();
     if (v === 'podio') this.cargarPodio();
     if (!(this.catalogs.personas || []).length) this.loadCatalog('personas');
     if (!(this.catalogs.sedes || []).length) this.loadCatalog('sedes');
@@ -13061,7 +13235,7 @@ export class AppComponent {
   readonly vhDuraciones = [
     { k: 'HOY', n: 'Solo hoy', s: 'Regresa solo a las 23:59', i: '☀️' },
     { k: 'DIAS', n: 'Unos días', s: 'Hasta 30 días', i: '📅' },
-    { k: 'PERMANENTE', n: 'Me lo asignaron', s: 'Lo confirma el administrador', i: '🔑' }
+    { k: 'PERMANENTE', n: 'Ahora soy el titular', s: 'Se avisa al administrador', i: '🔑' }
   ];
   private readonly mesesCortos = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -13525,10 +13699,183 @@ export class AppComponent {
     w.document.close();
   }
 
+  // ----- Etiquetado QR de las unidades: imprimir → pegar → escanear para confirmar -----
+
+  vhEtqFiltro: 'imprimir' | 'pegar' | 'listas' | 'todas' = 'imprimir';
+  vhEtqQ = '';
+  vhEtqSel = new Set<any>();
+  vhEtqImprimiendo = false;
+  vhEtqEnSel = (v: any): boolean => this.vhEtqSel.has(v.id_vehiculo);
+
+  vhEtqEstado(v: any): 'imprimir' | 'pegar' | 'listas' {
+    return v?.etiqueta_fecha ? 'listas' : v?.etiqueta_impresa ? 'pegar' : 'imprimir';
+  }
+
+  get vhEtqConteo(): { imprimir: number; pegar: number; listas: number; total: number; pct: number } {
+    const c = { imprimir: 0, pegar: 0, listas: 0, total: this.vhLista.length, pct: 0 };
+    for (const v of this.vhLista) c[this.vhEtqEstado(v)]++;
+    c.pct = c.total ? Math.round(c.listas / c.total * 100) : 0;
+    return c;
+  }
+
+  get vhEtqLista(): any[] {
+    const q = this.norm(this.vhEtqQ || '');
+    return this.vhLista
+      .filter(v => (this.vhEtqFiltro === 'todas' || this.vhEtqEstado(v) === this.vhEtqFiltro)
+        && (!q || this.norm([v.placas, v.marca, v.modelo, v.responsable_nombre, v.numero_economico, v.sede_nombre].filter(Boolean).join(' ')).includes(q)))
+      .sort((a, b) => String(a.placas).localeCompare(String(b.placas)));
+  }
+
+  get vhEtqTodosSel(): boolean {
+    const l = this.vhEtqLista;
+    return l.length > 0 && l.every(v => this.vhEtqSel.has(v.id_vehiculo));
+  }
+
+  vhEtqAlternarTodos(): void {
+    const l = this.vhEtqLista;
+    if (this.vhEtqTodosSel) l.forEach(v => this.vhEtqSel.delete(v.id_vehiculo));
+    else l.forEach(v => this.vhEtqSel.add(v.id_vehiculo));
+  }
+
+  vhEtqAlternar(v: any): void {
+    if (this.vhEtqSel.has(v.id_vehiculo)) this.vhEtqSel.delete(v.id_vehiculo); else this.vhEtqSel.add(v.id_vehiculo);
+  }
+
+  vhEtqCambiarFiltro(f: any): void {
+    this.vhEtqFiltro = f;
+    this.vhEtqSel.clear();
+  }
+
+  // Imprime en la impresora de etiquetas (rollo Brother 62 × 29 mm, como en Bienes) o en hoja carta
+  async vhEtqImprimir(lista: any[]): Promise<void> {
+    const vs = (lista || []).filter(v => v?.codigo_qr);
+    if (!vs.length || this.vhEtqImprimiendo) return;
+    if (this.formatoEtiquetas === 'carta') await this.vhImprimirQr(vs);
+    else {
+      const w = window.open('', '_blank');
+      if (!w) { this.notificar('error', 'El navegador bloqueó la ventana', 'Permite ventanas emergentes para DOZZER.', 5000); return; }
+      w.document.write('<p style="font-family:Arial;padding:30px;color:#41546b">Preparando etiquetas…</p>');
+      this.vhEtqImprimiendo = true;
+      try { await this.vhImprimirRollo(vs, w); } finally { this.vhEtqImprimiendo = false; }
+    }
+    const ids = vs.map(v => v.id_vehiculo);
+    this.http.post<any>(this.api + '/vehiculos/etiquetas/impresas', { ids }).subscribe({
+      next: () => {
+        const ahora = new Date().toISOString();
+        vs.forEach(v => { if (!v.etiqueta_impresa) v.etiqueta_impresa = ahora; });
+        this.vhEtqSel.clear();
+      },
+      error: () => { /* la impresión ya salió; el control se actualiza al escanear */ }
+    });
+  }
+
+  private async vhImprimirRollo(vs: any[], w: Window): Promise<void> {
+    const e = (s: any) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as any)[c]);
+    const piezas: string[] = [];
+    for (const v of vs) {
+      const svg = await QRCode.toString(this.urlVehiculo(v.codigo_qr), { type: 'svg', errorCorrectionLevel: 'M', margin: 0, color: { dark: '#000000', light: '#ffffff' } });
+      const modelo = ((v.marca || '') + ' ' + (v.modelo || '')).trim();
+      piezas.push('<div class="et"><div class="qr">' + svg + '</div><div class="tx">' +
+        '<div class="mk">DOZZER · FLOTA</div>' +
+        '<div class="pl">' + e(v.placas) + '</div>' +
+        '<div class="md">' + e(modelo) + (v.numero_economico ? ' · Eco ' + e(v.numero_economico) : '') + '</div>' +
+        '<div class="cta">Escanéame: Pit Stop, préstamo o cambio de titular</div></div></div>');
+    }
+    w.document.open();
+    w.document.write('<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Etiquetas de vehículos DOZZER</title><style>' +
+      '@page{size:62mm 29mm;margin:0}*{box-sizing:border-box}html,body{margin:0;padding:0}' +
+      'body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#e9edf2}' +
+      // La Brother no imprime en ~1.5 mm de cada orilla: todo queda a 2.5 mm o más
+      '.et{width:62mm;height:29mm;padding:2.6mm 2.6mm 2.6mm 3mm;display:flex;align-items:center;gap:2.4mm;overflow:hidden;background:#fff;page-break-after:always;break-after:page}' +
+      '.et:last-child{page-break-after:auto;break-after:auto}' +
+      '.qr{width:23.5mm;height:23.5mm;flex-shrink:0}.qr svg{width:100%;height:100%;display:block;shape-rendering:crispEdges}' +
+      '.tx{min-width:0;flex:1;display:flex;flex-direction:column;justify-content:center;gap:.9mm}' +
+      '.mk{font-size:6pt;font-weight:900;letter-spacing:1.2pt}' +
+      '.pl{font-family:"Courier New",monospace;font-size:15pt;font-weight:900;letter-spacing:.3pt;white-space:nowrap;border:.35mm solid #000;border-radius:1.2mm;padding:.4mm 1.2mm;align-self:flex-start;line-height:1.05}' +
+      '.md{font-size:6.2pt;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}' +
+      '.cta{font-size:4.8pt;line-height:1.2;font-weight:700}' +
+      '.barra{position:sticky;top:0;z-index:2;background:#17263d;color:#fff;padding:10px 16px;font-size:13px;display:flex;justify-content:space-between;align-items:center;gap:12px}' +
+      '.barra button{background:#fff;color:#17263d;border:0;border-radius:6px;padding:7px 14px;font-weight:700;cursor:pointer}' +
+      '.lista{display:flex;flex-wrap:wrap;gap:4mm;padding:6mm}.lista .et{box-shadow:0 1px 4px #0003;border-radius:1.5mm}' +
+      '@media print{body{background:#fff}.barra{display:none}.lista{display:block;padding:0}.lista .et{box-shadow:none;border-radius:0}}' +
+      '</style></head><body><div class="barra"><span>' + vs.length + ' etiqueta(s) de vehículos · Brother QL-800, papel 29mm x 62mm, márgenes Ninguno, escala 100%, blanco y negro</span>' +
+      '<button onclick="window.print()">Imprimir</button></div><div class="lista">' + piezas.join('') + '</div></body></html>');
+    w.document.close();
+    w.focus();
+    setTimeout(() => w.print(), 400);
+  }
+
+  // Del escáner o del campo de texto: según para qué se abrió
+  vhLeerCodigo(texto: string): void {
+    if (this.vhEsc?.modo === 'etiquetar') this.vhConfirmarEtiqueta(texto);
+    else this.vhBuscarQr(texto);
+  }
+
+  private codigoVehiculo(texto: string): string {
+    let c = String(texto || '').trim();
+    try { if (/^https?:\/\//i.test(c)) c = new URL(c).searchParams.get('v') || c; } catch { /* */ }
+    return c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  }
+
+  // Escaneo en cadena: confirma la etiqueta pegada y sigue leyendo la siguiente unidad
+  vhConfirmarEtiqueta(texto: string, silencioso = false): void {
+    const c = this.codigoVehiculo(texto);
+    const S = this.vhEsc;
+    if (!c) { this.vhSeguirLeyendo(0); return; }
+    if (S) { S.leyendo = true; S.error = ''; S.ultimoCod = c; }
+    this.http.post<any>(this.api + '/vehiculos/etiquetas/confirmar', { qr: c }).subscribe({
+      next: r => {
+        const v = this.vhLista.find(x => x.id_vehiculo === r.id_vehiculo);
+        if (v) { v.etiqueta_fecha = v.etiqueta_fecha || new Date().toISOString(); v.etiqueta_impresa = v.etiqueta_impresa || v.etiqueta_fecha; }
+        this.vhEtqSel.delete(r.id_vehiculo);
+        if (silencioso) { if (!r.ya) this.notificar('exito', 'Etiqueta confirmada', r.placas + ' ya está etiquetado (' + r.etiquetados + ' de ' + r.total + ').', 3000); return; }
+        if (S && this.vhEsc === S) {
+          S.leyendo = false; S.codigo = '';
+          if (!r.ya) S.hechos = (S.hechos || 0) + 1;
+          S.ultimo = r;
+          try { navigator.vibrate?.(r.ya ? [40, 60, 40] : 120); } catch { /* */ }
+          this.vhSeguirLeyendo(1200);
+        }
+      },
+      error: e => {
+        if (silencioso) return;
+        if (S && this.vhEsc === S) { S.leyendo = false; S.ultimo = null; S.error = this.mensajeError(e, 'Ese QR no es de un vehículo de DOZZER.'); this.vhSeguirLeyendo(1800); }
+        else this.notificar('error', 'No se pudo confirmar', this.mensajeError(e, 'Inténtalo de nuevo.'), 4000);
+      }
+    });
+  }
+
+  private vhLector: (() => void) | null = null;
+
+  private vhSeguirLeyendo(ms: number): void {
+    clearTimeout(this.vhTimer);
+    if (this.vhLector && this.vhStream) this.vhTimer = setTimeout(() => this.vhLector?.(), ms);
+  }
+
+  // Etiqueta dañada o perdida: nuevo QR (el anterior deja de funcionar)
+  vhEtqNueva(v: any): void {
+    this.abrirDialogo({
+      tipo: 'peligro', icono: '🏷', titulo: '¿Etiqueta nueva para ' + v.placas + '?',
+      mensaje: 'Úsalo si la etiqueta se dañó o se perdió. El QR que tiene pegado dejará de funcionar y habrá que pegar e imprimir la nueva.',
+      textoConfirmar: 'Generar etiqueta nueva', textoCancelar: 'Cancelar',
+      accion: terminar => {
+        this.http.post<any>(this.api + '/vehiculos/' + v.id_vehiculo + '/etiqueta-nueva', {}).subscribe({
+          next: r => {
+            terminar();
+            v.codigo_qr = r.codigo_qr; v.etiqueta_fecha = null; v.etiqueta_impresa = null; v.etiqueta_quien = null;
+            this.vhEtqFiltro = 'imprimir';
+            this.notificar('exito', 'Etiqueta nueva lista', 'Imprímela y pégala en ' + v.placas + '.', 3500);
+          },
+          error: e => terminar(this.mensajeError(e, 'No se pudo generar.'))
+        });
+      }
+    });
+  }
+
   // ----- Escanear el QR de un vehículo (cambio de unidad) -----
 
-  async vhEscanearQr(): Promise<void> {
-    this.vhEsc = { codigo: '', error: '' };
+  async vhEscanearQr(modo?: 'etiquetar'): Promise<void> {
+    this.vhEsc = { codigo: '', error: '', modo: modo || null, hechos: 0, ultimo: null, ultimoCod: '', leyendo: false };
     const S = this.vhEsc;
     try {
       this.vhStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
@@ -13549,10 +13896,15 @@ export class AppComponent {
         canvas.width = Math.round(v.videoWidth * e); canvas.height = Math.round(v.videoHeight * e);
         ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
         const qr = jsQR(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height, { inversionAttempts: 'dontInvert' });
-        if (qr?.data) { this.avisarEscaneo(qr.data); this.vhBuscarQr(qr.data); return; }
+        if (qr?.data) {
+          // Etiquetando en cadena: la misma etiqueta sigue frente a la cámara, se ignora
+          if (S.modo === 'etiquetar' && (S.leyendo || this.codigoVehiculo(qr.data) === S.ultimoCod)) { this.vhTimer = setTimeout(leer, 250); return; }
+          this.avisarEscaneo(qr.data); this.vhLeerCodigo(qr.data); return;
+        }
       }
       this.vhTimer = setTimeout(leer, 200);
     };
+    this.vhLector = leer;
     leer();
   }
 
@@ -13560,17 +13912,20 @@ export class AppComponent {
     clearTimeout(this.vhTimer);
     if (this.vhStream) this.vhStream.getTracks().forEach(t => t.stop());
     this.vhStream = null;
+    this.vhLector = null;
+    const S = this.vhEsc;
     this.vhEsc = null;
+    if (S?.modo === 'etiquetar' && S.hechos) this.notificar('exito', S.hechos === 1 ? '1 unidad etiquetada' : S.hechos + ' unidades etiquetadas', 'Llevas ' + this.vhEtqConteo.listas + ' de ' + this.vhEtqConteo.total + '.', 3500);
   }
 
   vhBuscarQr(texto: string): void {
-    let c = String(texto || '').trim();
-    try { if (/^https?:\/\//i.test(c)) c = new URL(c).searchParams.get('v') || c; } catch { /* */ }
-    c = c.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    const c = this.codigoVehiculo(texto);
     if (!c) return;
     this.http.get<any>(this.api + '/vehiculos/qr/' + encodeURIComponent(c)).subscribe({
       next: r => {
         this.vhCerrarEscaner();
+        // El administrador escaneó una unidad que aún no estaba confirmada: la etiqueta ya está pegada
+        if (r.admin && !r.etiquetada) this.vhConfirmarEtiqueta(c, true);
         // Las hojas de vehículos solo se ven dentro de esa pantalla (el QR puede abrir la app en Bienes)
         if (this.section !== 'vehiculos') this.irVeh((this.vhPerfil?.vehiculos || []).length || !this.esAdminFlotaUi ? 'mio' : 'inicio');
         if (r.es_mio) { this.psAbrir(r.id_vehiculo, r.qr); return; }
