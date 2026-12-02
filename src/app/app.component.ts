@@ -613,6 +613,7 @@ export class ElegirComponent {
                   <button class="vx-btn" (click)="app.vhNuevo()"><ico n="plus"></ico><span>Vehículo</span></button>
                   <div class="vx-menu" *ngIf="app.vhMenuFlota" (click)="app.vhMenuFlota=false">
                     <button (click)="app.vhElegirExcel()"><ico n="download"></ico>Importar Excel</button>
+                    <button (click)="app.vhElegirExcel(true)" [disabled]="!app.vhLista.length"><ico n="wrench"></ico>Importar mantenimiento (Excel)</button>
                     <button (click)="app.vhImprimirQr(app.vhListaFiltrada)" [disabled]="!app.vhLista.length"><ico n="qr"></ico>Imprimir QR de vehículos</button>
                     <button *ngIf="app.isAdmin" (click)="app.vhAbrirAdmins()"><ico n="shield"></ico>Quién administra la flota</button>
                   </div>
@@ -680,10 +681,12 @@ export class ElegirComponent {
                   </div>
                 </div>
                 <p class="vx-mio-estado">{{ app.textoEstadoVeh(v) }}</p>
+                <ng-container *ngTemplateOutlet="vxPrestamo; context: { $implicit: v, admin: false }"></ng-container>
                 <button class="vx-pit" *ngIf="!v.pit_semana" (click)="app.psAbrir(v.id_vehiculo)"><span>🏁</span>Pit Stop semanal<small>30 segundos</small></button>
                 <div class="vx-pit-ok" *ngIf="v.pit_semana"><ico n="check"></ico><span><b>Pit Stop hecho esta semana</b><small>El próximo es el lunes. ¡Sigue la racha!</small></span></div>
+                <ng-container *ngTemplateOutlet="vxProx; context: { $implicit: v }"></ng-container>
 
-                <button class="vx-papeles-btn" (click)="v._papeles = !v._papeles"><ico n="file"></ico>Mis papeles<ico class="vx-flecha" [class.abierta]="v._papeles" n="chev"></ico></button>
+                <button class="vx-papeles-btn" (click)="v._papeles = !v._papeles"><ico n="file"></ico>Papeles, mantenimiento y fotos<ico class="vx-flecha" [class.abierta]="v._papeles" n="chev"></ico></button>
                 <dl class="vx-papeles" *ngIf="v._papeles">
                   <div><dt>Placas</dt><dd>{{ v.placas }}</dd></div>
                   <div><dt>Número de serie</dt><dd>{{ v.numero_serie || '—' }}</dd></div>
@@ -692,6 +695,12 @@ export class ElegirComponent {
                   <div><dt>Verificación</dt><dd>{{ v.proxima_verificacion ? ('Próxima: ' + (v.proxima_verificacion | date:'MMM yyyy')) : '—' }}<small *ngIf="v.holograma">Holograma {{ v.holograma | titlecase }}</small></dd></div>
                   <div *ngIf="v.numero_economico"><dt>No. económico</dt><dd>{{ v.numero_economico }}</dd></div>
                 </dl>
+                <div class="vx-exp-mio" *ngIf="v._papeles"><ng-container *ngTemplateOutlet="vxExp; context: { $implicit: v, admin: false }"></ng-container></div>
+              </div>
+
+              <div class="vx-prestamo vx-prestado" *ngFor="let p of app.vhPerfil?.prestados">
+                <ico n="key"></ico>
+                <span><b>Tu {{ ((p.marca || '') + ' ' + (p.modelo || '')).trim() | titlecase }} {{ p.placas }} lo trae {{ p.nombre | titlecase }}</b><small>Regresa contigo {{ app.textoHasta(p.hasta) }}</small></span>
               </div>
 
               <div class="vx-quien" *ngIf="app.vhPerfil?.sin_persona">
@@ -736,6 +745,108 @@ export class ElegirComponent {
               </ng-container>
             </ng-container>
 
+            <!-- ============ PIEZAS COMPARTIDAS (ficha y Mi vehículo) ============ -->
+            <!-- Préstamo activo y solicitud de cambio de responsable -->
+            <ng-template #vxPrestamo let-F let-admin="admin">
+              <div class="vx-prestamo" *ngIf="F.asignacion as A">
+                <ico n="key"></ico>
+                <span><b>{{ admin ? 'Prestado a ' + (A.nombre | titlecase) : 'Lo traes prestado' }}</b>
+                  <small>Hasta {{ app.textoHasta(A.hasta) }}<ng-container *ngIf="A.nombre_anterior"> · luego regresa a {{ A.nombre_anterior | titlecase }}</ng-container><ng-container *ngIf="A.motivo"> · {{ A.motivo }}</ng-container></small></span>
+                <button (click)="app.vhHojaDevolver(F)">{{ admin ? 'Terminar' : 'Entregar' }}</button>
+              </div>
+              <div class="vx-prestamo vx-solicitud" *ngIf="admin && F.solicitud as S">
+                <ico n="user"></ico>
+                <span><b>{{ S.nombre | titlecase }} dice que ahora trae este vehículo</b><small>{{ S.motivo || 'Lo pidió al escanear el QR' }} · {{ app.fechaCorta(S.desde) }}</small></span>
+                <button (click)="app.vhDecidir(F, S.id_asignacion, true)">Aceptar</button>
+                <button class="sec" (click)="app.vhDecidir(F, S.id_asignacion, false)">No</button>
+              </div>
+            </ng-template>
+
+            <!-- Próximo servicio (lo que dio el taller o el Formato Vehicular) -->
+            <ng-template #vxProx let-F>
+              <div class="vx-prox" *ngIf="F.mant_proximo as M" [ngClass]="'e-' + M.estado">
+                <span class="vx-prox-ico">🔧</span>
+                <span class="vx-prox-txt">
+                  <small>Próximo servicio</small>
+                  <b>{{ M.fecha_proxima ? app.mesAnio(M.fecha_proxima) : 'Sin fecha' }}<ng-container *ngIf="M.km_proximo"> · a los {{ M.km_proximo | number }} km</ng-container></b>
+                  <em>{{ app.textoProxServicio(M) }}</em>
+                </span>
+              </div>
+            </ng-template>
+
+            <!-- Mantenimiento, papeles, fotos y préstamos -->
+            <ng-template #vxExp let-F let-admin="admin">
+              <div class="ax-sub vx-sub-acc">Mantenimiento<button *ngIf="admin" (click)="app.vhHojaMant(F)"><ico n="plus"></ico>Registrar</button></div>
+              <div class="vx-mant">
+                <button class="vx-mant-t" *ngFor="let m of F.mant_resumen" [class.vacio]="!m.veces" [class.on]="F._mantTipo===m.tipo" (click)="F._mantTipo = F._mantTipo === m.tipo ? null : m.tipo">
+                  <span class="vx-mant-ico">{{ app.iconoMant(m.tipo) }}</span>
+                  <b>{{ m.nombre }}</b>
+                  <small>{{ m.fecha ? app.fechaCorta(m.fecha) : (m.veces ? 'Sin fecha' : 'Sin registro') }}</small>
+                </button>
+              </div>
+              <div class="vx-mant-lista">
+                <div class="vx-mant-r" *ngFor="let r of app.mantFiltrados(F)">
+                  <span class="vx-mant-ico s">{{ app.iconoMant(r.tipo) }}</span>
+                  <span class="vx-mant-txt">
+                    <b>{{ app.nombreMant(r.tipo) }}<em>{{ r.fecha ? app.fechaCorta(r.fecha) : 'sin fecha' }}</em></b>
+                    <small *ngIf="r.km != null || r.km_proximo || r.costo">{{ r.km != null ? (r.km | number) + ' km' : '' }}{{ r.km_proximo ? ' → siguiente a los ' + (r.km_proximo | number) + ' km' : '' }}{{ r.costo ? ' · $' + (r.costo | number:'1.2-2') : '' }}</small>
+                    <small class="vx-mant-det" *ngIf="r.detalle">{{ r.detalle }}</small>
+                  </span>
+                  <button *ngIf="admin" class="vx-mini-x" (click)="app.vhBorrarMant(F, r)" title="Borrar registro">×</button>
+                </div>
+                <p class="vx-nota-chica" *ngIf="!app.mantFiltrados(F).length">{{ F._mantTipo ? 'No hay registros de este tipo.' : 'Todavía no hay mantenimientos registrados.' }}</p>
+                <button class="vx-link" *ngIf="!F._mantTodos && app.mantTotal(F) > 4" (click)="F._mantTodos = true">Ver los {{ app.mantTotal(F) }} registros</button>
+              </div>
+
+              <div class="ax-sub">Papeles digitalizados</div>
+              <div class="vx-docs">
+                <ng-container *ngFor="let t of app.vhTiposDoc">
+                  <div class="vx-doc" *ngIf="app.docDe(F, t.k) as d; else sinDoc">
+                    <button class="vx-doc-ver" (click)="app.vhVerDoc(d)">
+                      <span class="vx-doc-ico" [class.pdf]="d.content_type==='application/pdf'">{{ d.content_type==='application/pdf' ? 'PDF' : 'IMG' }}</span>
+                      <span><b>{{ t.n }}</b><small>{{ app.pesoTxt(d.tamano) }}<ng-container *ngIf="d.vigencia"> · vence {{ app.fechaCorta(d.vigencia) }}</ng-container></small></span>
+                      <i *ngIf="d.estado" [ngClass]="'d-' + d.estado"></i>
+                    </button>
+                    <button class="vx-doc-acc" *ngIf="admin || t.k==='LICENCIA'" (click)="app.vhHojaDoc(F, t.k)" title="Reemplazar"><ico n="edit"></ico></button>
+                    <button class="vx-doc-acc rojo" *ngIf="admin" (click)="app.vhBorrarDoc(F, d)" title="Borrar"><ico n="trash"></ico></button>
+                  </div>
+                  <ng-template #sinDoc>
+                    <button class="vx-doc vx-doc-subir" (click)="app.vhHojaDoc(F, t.k)"><span class="vx-doc-ico vacio"><ico n="plus"></ico></span><span><b>{{ t.n }}</b><small>Subir PDF o foto</small></span></button>
+                  </ng-template>
+                </ng-container>
+                <div class="vx-doc" *ngFor="let d of app.docsOtros(F)">
+                  <button class="vx-doc-ver" (click)="app.vhVerDoc(d)">
+                    <span class="vx-doc-ico" [class.pdf]="d.content_type==='application/pdf'">{{ d.content_type==='application/pdf' ? 'PDF' : 'IMG' }}</span>
+                    <span><b>{{ d.nombre || 'Otro papel' }}</b><small>{{ app.pesoTxt(d.tamano) }} · {{ app.fechaCorta(d.fecha) }}</small></span>
+                  </button>
+                  <button class="vx-doc-acc rojo" *ngIf="admin" (click)="app.vhBorrarDoc(F, d)" title="Borrar"><ico n="trash"></ico></button>
+                </div>
+                <button class="vx-link" *ngIf="app.docsOtros(F).length < 3" (click)="app.vhHojaDoc(F, 'OTRO')">+ Otro papel</button>
+              </div>
+
+              <div class="ax-sub">Fotos de la unidad<small class="vx-sub-nota">Solo 4 · la nueva reemplaza a la anterior</small></div>
+              <div class="vx-fotos">
+                <ng-container *ngFor="let p of app.vhPosFoto">
+                  <button class="vx-foto" *ngIf="app.fotoDe(F, p.k) as f; else sinFoto" (click)="app.vhVerFoto(F, p, f, admin)">
+                    <img [src]="f.mini || f.url" [alt]="p.n" loading="lazy"><small>{{ p.n }}</small>
+                  </button>
+                  <ng-template #sinFoto>
+                    <label class="vx-foto vacia" [class.subiendo]="F['_sub_' + p.k]">
+                      <span class="vx-foto-vacia"><ico n="camera"></ico></span><small>{{ F['_sub_' + p.k] ? 'Subiendo…' : p.n }}</small>
+                      <input type="file" accept="image/*" capture="environment" hidden (change)="app.vhSubirFoto(F, p.k, $event)">
+                    </label>
+                  </ng-template>
+                </ng-container>
+              </div>
+
+              <ng-container *ngIf="admin && F.asignaciones?.length">
+                <button class="vx-papeles-btn" (click)="F._asig = !F._asig"><ico n="key"></ico>Préstamos y cambios de responsable<ico class="vx-flecha" [class.abierta]="F._asig" n="chev"></ico></button>
+                <div class="vx-hist" *ngIf="F._asig">
+                  <div *ngFor="let a of F.asignaciones"><small>{{ app.fechaCorta(a.desde) }}</small><span>{{ a.nombre | titlecase }} · {{ app.textoEstadoAsig(a) }}</span><em *ngIf="a.km_regreso != null && a.km_salida != null && a.km_regreso > a.km_salida">{{ (a.km_regreso - a.km_salida) | number }} km</em></div>
+                </div>
+              </ng-container>
+            </ng-template>
+
             <!-- ============ FICHA DEL VEHÍCULO ============ -->
             <div class="ax-fondo" *ngIf="app.vhFicha as F" (click)="app.vhFicha=null">
               <div class="ax-hoja vx-ficha" (click)="$event.stopPropagation()">
@@ -764,6 +875,8 @@ export class ElegirComponent {
                       <button class="vx-acceso" *ngIf="F.id_persona_responsable && !F.responsable_con_acceso" (click)="app.vhAbrirAcceso(F)">Dar acceso</button>
                       <span class="vx-acceso-ok" *ngIf="F.id_persona_responsable && F.responsable_con_acceso"><ico n="check"></ico>Con acceso</span>
                     </div>
+                    <ng-container *ngTemplateOutlet="vxPrestamo; context: { $implicit: F, admin: true }"></ng-container>
+                    <ng-container *ngTemplateOutlet="vxProx; context: { $implicit: F }"></ng-container>
 
                     <div class="vx-items">
                       <button class="vx-item" *ngFor="let it of F.items" [ngClass]="'e-' + it.estado" (click)="app.vhAccionItem(F, it)">
@@ -784,6 +897,8 @@ export class ElegirComponent {
                       <span *ngIf="F.servicio?.km_semana"><b>{{ F.servicio.km_semana | number }}</b><small>km por semana</small></span>
                       <span *ngIf="F.servicio?.restan_km != null"><b>{{ F.servicio.restan_km | number }}</b><small>km para servicio</small></span>
                     </div>
+
+                    <ng-container *ngTemplateOutlet="vxExp; context: { $implicit: F, admin: true }"></ng-container>
 
                     <ng-container *ngIf="F.pendientes?.length">
                       <div class="ax-sub">Pendientes</div>
@@ -865,8 +980,75 @@ export class ElegirComponent {
                     </ng-container>
                   </ng-container>
 
+                  <!-- Escaneó el QR de un vehículo que no es suyo: ¿se lo lleva y por cuánto tiempo? -->
+                  <ng-container *ngIf="H.tipo==='tomar'">
+                    <div class="vx-tomar-veh">
+                      <b>{{ ((H.v.marca || '') + ' ' + (H.v.modelo || '')) | titlecase }}<ng-container *ngIf="H.v.color"> · {{ H.v.color | titlecase }}</ng-container></b>
+                      <small *ngIf="H.v.asignacion">Ahora lo trae {{ H.v.asignacion.nombre | titlecase }} (hasta {{ app.textoHasta(H.v.asignacion.hasta) }})</small>
+                      <small *ngIf="!H.v.asignacion">{{ H.v.responsable_nombre ? 'Responsable: ' + (H.v.responsable_nombre | titlecase) : 'Sin responsable' }}</small>
+                    </div>
+                    <p class="vx-nota-chica vx-nota-ambar" *ngIf="!H.v.tengo_persona">Tu cuenta no está ligada a tu nombre. Puedes hacer el Pit Stop, pero para llevártelo primero elige quién eres en "Mi vehículo".</p>
+                    <p class="vx-nota-chica vx-nota-ambar" *ngIf="H.v.solicitado">Ya pediste quedarte con este vehículo. Falta que el administrador lo confirme.</p>
+                    <ng-container *ngIf="H.v.tengo_persona">
+                      <div class="vx-dur">
+                        <button *ngFor="let o of app.vhDuraciones" [class.on]="H.duracion===o.k" (click)="H.duracion=o.k; H.error=''"><span>{{ o.i }}</span><b>{{ o.n }}</b><small>{{ o.s }}</small></button>
+                      </div>
+                      <label class="vx-campo" *ngIf="H.duracion==='DIAS'"><span>Lo entrego el</span><input type="date" [(ngModel)]="H.hasta" [min]="app.fechaMasDias(0)" [max]="app.fechaMasDias(30)"></label>
+                      <label class="vx-campo"><span>¿Para qué lo usas? (opcional)</span><input [(ngModel)]="H.motivo" maxlength="300" placeholder="Ej. visita a obra en Querétaro"></label>
+                      <p class="vx-nota-chica" *ngIf="H.duracion==='PERMANENTE'">Le llega un aviso al administrador de la flota para que lo confirme. Mientras tanto sí puedes hacer el Pit Stop.</p>
+                      <p class="vx-nota-chica" *ngIf="H.duracion!=='PERMANENTE'">Al terminar el plazo regresa solo a {{ (H.v.asignacion?.nombre_anterior || H.v.responsable_nombre || 'su responsable') | titlecase }}. Si lo entregas antes, toca "Entregar" en Mi vehículo.</p>
+                    </ng-container>
+                  </ng-container>
+
+                  <ng-container *ngIf="H.tipo==='devolver'">
+                    <label class="vx-campo"><span>Kilometraje al entregar (opcional)</span><input type="number" inputmode="numeric" [(ngModel)]="H.km" [placeholder]="H.kmAntes ? 'Último: ' + (H.kmAntes | number) : 'Ej. 48312'"></label>
+                  </ng-container>
+
+                  <ng-container *ngIf="H.tipo==='responsable'">
+                    <div class="ax-seg"><button [class.on]="H.modo==='definitivo'" (click)="H.modo='definitivo'">Desde ahora</button><button [class.on]="H.modo==='prestamo'" (click)="H.modo='prestamo'">Solo por un tiempo</button></div>
+                    <ng-container *ngIf="H.modo==='prestamo'">
+                      <label class="vx-campo"><span>Hasta</span><input type="date" [(ngModel)]="H.hasta" [min]="app.fechaMasDias(0)" [max]="app.fechaMasDias(90)"></label>
+                      <div class="vx-rapidos"><button (click)="H.hasta = app.fechaMasDias(0)">Hoy</button><button (click)="H.hasta = app.fechaMasDias(7)">1 semana</button><button (click)="H.hasta = app.fechaMasDias(30)">1 mes</button></div>
+                      <label class="vx-campo"><span>Motivo (opcional)</span><input [(ngModel)]="H.motivo" maxlength="300"></label>
+                      <p class="vx-nota-chica">Al terminar regresa solo a {{ (H.titular || 'su responsable actual') | titlecase }}.</p>
+                    </ng-container>
+                  </ng-container>
+
+                  <ng-container *ngIf="H.tipo==='mant'">
+                    <div class="vx-chips"><button *ngFor="let t of app.vhTiposMant" [class.on]="H.mtipo===t.k" (click)="H.mtipo=t.k">{{ t.i }} {{ t.n }}</button></div>
+                    <div class="vx-form-grid">
+                      <label class="vx-campo"><span>Fecha</span><input type="date" [(ngModel)]="H.fecha" [max]="app.fechaMasDias(0)"></label>
+                      <label class="vx-campo"><span>Kilometraje</span><input type="number" inputmode="numeric" [(ngModel)]="H.km" placeholder="Opcional"></label>
+                      <ng-container *ngIf="H.mtipo==='AFINACION'">
+                        <label class="vx-campo"><span>Siguiente servicio a los (km)</span><input type="number" inputmode="numeric" [(ngModel)]="H.km_proximo" [placeholder]="H.km ? 'Ej. ' + (+H.km + 10000) : 'Ej. 60000'"></label>
+                        <label class="vx-campo"><span>Siguiente servicio (fecha)</span><input type="date" [(ngModel)]="H.fecha_proxima"></label>
+                      </ng-container>
+                      <label class="vx-campo"><span>Costo (opcional)</span><input type="number" inputmode="decimal" [(ngModel)]="H.costo" placeholder="$"></label>
+                    </div>
+                    <label class="vx-campo"><span>¿Qué se le hizo?</span><textarea rows="3" [(ngModel)]="H.detalle" maxlength="1500" placeholder="Ej. Afinación de los 60,000 km en la agencia"></textarea></label>
+                  </ng-container>
+
+                  <ng-container *ngIf="H.tipo==='doc'">
+                    <label class="vx-archivo" [class.on]="H.archivo">
+                      <ico n="file"></ico>
+                      <span><b>{{ H.archivo ? H.archivo.name : 'Elegir PDF o foto' }}</b><small>{{ H.archivo ? app.pesoTxt(H.archivo.size) : 'PDF de hasta 3 MB, o una foto (se comprime sola)' }}</small></span>
+                      <input type="file" accept="application/pdf,image/*" hidden (change)="app.vhElegirDoc(H, $event)">
+                    </label>
+                    <label class="vx-campo" *ngIf="H.dtipo==='LICENCIA' || H.dtipo==='POLIZA' || H.dtipo==='VERIFICACION'"><span>Vigente hasta (opcional)</span><input type="date" [(ngModel)]="H.vigencia"></label>
+                    <p class="vx-nota-chica" *ngIf="H.dtipo==='LICENCIA'">Si pones la vigencia, DOZZER avisa antes de que venza.</p>
+                  </ng-container>
+
+                  <ng-container *ngIf="H.tipo==='foto'">
+                    <img class="vx-foto-grande" [src]="H.f.url || H.f.mini" [alt]="H.titulo">
+                    <div class="vx-foto-acc">
+                      <label class="vx-acceso">Cambiar foto<input type="file" accept="image/*" capture="environment" hidden (change)="app.vhSubirFoto(H.F, H.pos, $event); app.vhHoja=null"></label>
+                      <button class="ax-texto-btn rojo" *ngIf="H.admin" (click)="app.vhBorrarFoto(H)">Borrar</button>
+                    </div>
+                  </ng-container>
+
                   <p class="ax-error" *ngIf="H.error">{{ H.error }}</p>
-                  <button class="ax-grande ax-verde" *ngIf="!(H.tipo==='acceso' && H.resultado)" [disabled]="H.guardando" (click)="app.vhGuardarHoja()"><ico n="check"></ico>{{ H.guardando ? 'Guardando…' : (H.boton || 'Guardar') }}</button>
+                  <button class="ax-grande ax-verde" *ngIf="!(H.tipo==='acceso' && H.resultado) && H.tipo!=='foto' && !(H.tipo==='tomar' && !H.v.tengo_persona)" [disabled]="H.guardando" (click)="app.vhGuardarHoja()"><ico n="check"></ico>{{ H.guardando ? 'Guardando…' : (H.tipo==='tomar' ? app.textoBotonTomar(H) : (H.boton || 'Guardar')) }}</button>
+                  <button class="ax-texto-btn" *ngIf="H.tipo==='tomar'" (click)="app.vhSoloPit(H)">Solo revisarlo (Pit Stop), no me lo llevo</button>
                 </div>
               </div>
             </div>
@@ -959,7 +1141,28 @@ export class ElegirComponent {
               <div class="ax-hoja" (click)="$event.stopPropagation()">
                 <button class="ax-cerrar" (click)="app.vhImport=null" [disabled]="I.guardando" aria-label="Cerrar">×</button>
                 <div class="ax-hoja-cuerpo ax-hoja-sola">
-                  <ng-container *ngIf="!I.resultado">
+                  <!-- Hoja "Mantenimiento" del Formato Vehicular -->
+                  <ng-container *ngIf="I.modo==='mant' && !I.resultado">
+                    <span class="ax-etq">{{ I.archivo }}</span>
+                    <h2>{{ I.filas.length }} registros de mantenimiento</h2>
+                    <p class="ax-texto-hoja">De {{ I.placas }} vehículos. Esto encontré en la hoja "Mantenimiento":</p>
+                    <div class="vx-avisos">
+                      <div class="g-verde" *ngFor="let c of I.conteo"><b>{{ app.iconoMant(c.tipo) }} {{ app.nombreMant(c.tipo) }}</b><small>{{ c.n }} {{ c.n === 1 ? 'registro' : 'registros' }}</small></div>
+                      <div class="g-ambar" *ngIf="I.sinFecha"><b>{{ I.sinFecha }} sin fecha clara</b><small>Se guardan con el texto completo para que no se pierda nada.</small></div>
+                    </div>
+                    <p class="vx-nota-chica">Se liga por placas. Si lo vuelves a subir, no se repite lo que ya estaba.</p>
+                    <button class="ax-grande ax-verde" [disabled]="I.guardando" (click)="app.vhImportar()"><ico n="check"></ico>{{ I.guardando ? 'Guardando…' : 'Guardar mantenimiento' }}</button>
+                  </ng-container>
+                  <ng-container *ngIf="I.modo==='mant' && I.resultado as R">
+                    <h2>¡Listo!</h2>
+                    <p class="ax-texto-hoja">{{ R.nuevos }} registros nuevos en {{ R.vehiculos }} vehículos<ng-container *ngIf="R.repetidos"> · {{ R.repetidos }} ya estaban</ng-container></p>
+                    <div class="vx-avisos">
+                      <div class="g-azul" *ngIf="R.sinVehiculo?.length"><b>{{ R.sinVehiculo.length }} placas no están en la flota</b><small>{{ R.sinVehiculo.join(' · ') }}</small></div>
+                    </div>
+                    <button class="ax-grande ax-verde" (click)="app.vhImport=null">Cerrar</button>
+                  </ng-container>
+
+                  <ng-container *ngIf="I.modo!=='mant' && !I.resultado">
                     <span class="ax-etq">{{ I.archivo }}</span>
                     <h2>{{ I.filas.length }} vehículos listos</h2>
                     <p class="ax-texto-hoja">Revisé el archivo antes de guardar. Esto es lo que encontré:</p>
@@ -970,7 +1173,7 @@ export class ElegirComponent {
                     <p class="vx-nota-chica">Los vehículos que ya existen (mismas placas) se actualizan; los nuevos se agregan. Podrás corregir cualquier dato después.</p>
                     <button class="ax-grande ax-verde" [disabled]="I.guardando" (click)="app.vhImportar()"><ico n="check"></ico>{{ I.guardando ? 'Importando…' : 'Importar ' + I.filas.length + ' vehículos' }}</button>
                   </ng-container>
-                  <ng-container *ngIf="I.resultado as R">
+                  <ng-container *ngIf="I.modo!=='mant' && I.resultado as R">
                     <h2>¡Listo!</h2>
                     <p class="ax-texto-hoja">{{ R.creados }} nuevos · {{ R.actualizados }} actualizados</p>
                     <div class="vx-avisos">
@@ -1749,6 +1952,94 @@ export class ElegirComponent {
     @keyframes vxSalta{from{transform:scale(.4);opacity:0}}
     .ps-fin .ps-sig{width:100%;flex:none;margin-top:10px}
     .ps-off>span{background:#ffffff1a!important;color:#7fe0ad!important}
+    /* ---- Préstamo, próximo servicio, mantenimiento, papeles y fotos ---- */
+    .vx-prestamo{display:flex;align-items:center;gap:12px;background:#fff7e8;border:1px solid #f3d9a6;border-radius:14px;padding:11px 12px;margin:10px 0}
+    .vx-prestamo>ico{width:22px;height:22px;color:#b7700f;flex-shrink:0}
+    .vx-prestamo>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+    .vx-prestamo b{font-size:14.5px;color:#5c3a07}.vx-prestamo small{font-size:12.5px;color:#7a5a24}
+    .vx-prestamo button{border:0;background:#b7700f;color:#fff;border-radius:10px;padding:9px 12px;font-family:inherit;font-weight:800;font-size:13px;cursor:pointer;flex-shrink:0}
+    .vx-prestamo button.sec{background:#fff;color:#7a5a24;border:1px solid #e9cf9d}
+    .vx-solicitud{background:#eef4fc;border-color:#cfe0f5}.vx-solicitud>ico{color:#1e5aa8}.vx-solicitud b{color:#173b66}.vx-solicitud small{color:#3f5f86}
+    .vx-solicitud button{background:#1e5aa8}.vx-solicitud button.sec{color:#1e5aa8;border-color:#cfe0f5}
+    .vx-prestado{max-width:640px}
+
+    .vx-prox{display:flex;align-items:center;gap:12px;border-radius:16px;padding:12px 14px;margin:12px 0 4px;background:#eef7f2;border:1px solid #cfe9dc}
+    .vx-prox-ico{width:42px;height:42px;border-radius:12px;background:#fff;display:grid;place-items:center;font-size:20px;flex-shrink:0}
+    .vx-prox-txt{display:flex;flex-direction:column;gap:1px;min-width:0}
+    .vx-prox-txt small{font-size:11.5px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#4d7a63}
+    .vx-prox-txt b{font-size:17px;color:#14243a}
+    .vx-prox-txt em{font-style:normal;font-size:12.5px;color:#5d6d80}
+    .vx-prox.e-ambar{background:#fff7e8;border-color:#f3d9a6}.vx-prox.e-ambar small{color:#a1580b}
+    .vx-prox.e-rojo{background:#fdeeee;border-color:#f5c9c9}.vx-prox.e-rojo small{color:#b42323}.vx-prox.e-rojo em{color:#b42323;font-weight:700}
+    .vx-prox.e-gris{background:#f4f6fa;border-color:#e3e8ef}
+
+    .vx-sub-acc{display:flex;align-items:center;justify-content:space-between}
+    .vx-sub-acc button{display:inline-flex;align-items:center;gap:5px;border:0;background:#eef3fa;color:#1e5aa8;border-radius:999px;padding:6px 11px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;text-transform:none;letter-spacing:0}
+    .vx-sub-acc button ico{width:14px;height:14px}
+    .vx-sub-nota{display:block;font-size:11.5px;font-weight:500;color:#8a96a6;text-transform:none;letter-spacing:0;margin-top:2px}
+
+    .vx-mant{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:8px}
+    .vx-mant-t{display:flex;flex-direction:column;align-items:flex-start;gap:2px;border:1px solid #e3e8ef;background:#fff;border-radius:14px;padding:10px 11px;font-family:inherit;text-align:left;cursor:pointer;min-height:84px}
+    .vx-mant-t b{font-size:13px;color:#14243a;line-height:1.25}
+    .vx-mant-t small{font-size:12px;color:#1f8a5b;font-weight:700}
+    .vx-mant-t.vacio{background:#f8f9fb}.vx-mant-t.vacio small{color:#9aa6b6;font-weight:500}
+    .vx-mant-t.on{border-color:#1e5aa8;box-shadow:0 0 0 3px #1e5aa81f}
+    .vx-mant-ico{font-size:18px;line-height:1;margin-bottom:3px}
+    .vx-mant-lista{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+    .vx-mant-r{display:flex;gap:10px;align-items:flex-start;background:#f7f9fc;border-radius:12px;padding:10px 11px}
+    .vx-mant-ico.s{font-size:16px;margin:2px 0 0}
+    .vx-mant-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+    .vx-mant-txt b{font-size:13.5px;color:#14243a;display:flex;justify-content:space-between;gap:8px}
+    .vx-mant-txt b em{font-style:normal;font-weight:600;color:#6b7a8d;font-size:12.5px;white-space:nowrap}
+    .vx-mant-txt small{font-size:12.5px;color:#41546b}
+    .vx-mant-det{color:#5d6d80!important;white-space:pre-line;overflow-wrap:anywhere}
+    .vx-mini-x{border:0;background:transparent;color:#a3aebd;font-size:20px;line-height:1;cursor:pointer;padding:0 2px}
+    .vx-mini-x:hover{color:#c62828}
+
+    .vx-docs{display:flex;flex-direction:column;gap:6px}
+    .vx-doc{display:flex;align-items:center;gap:6px}
+    .vx-doc-ver,.vx-doc-subir{flex:1;min-width:0;display:flex;align-items:center;gap:11px;border:1px solid #e3e8ef;background:#fff;border-radius:12px;padding:9px 11px;font-family:inherit;text-align:left;cursor:pointer}
+    .vx-doc-subir{border-style:dashed;background:#fbfcfd;width:100%}
+    .vx-doc-ver>span:nth-child(2),.vx-doc-subir>span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column}
+    .vx-doc-ver b,.vx-doc-subir b{font-size:14px;color:#14243a}
+    .vx-doc-ver small,.vx-doc-subir small{font-size:12px;color:#6b7a8d}
+    .vx-doc-ico{width:38px;height:38px;border-radius:9px;background:#eaf2fc;color:#1e5aa8;display:grid;place-items:center;font-size:10.5px;font-weight:900;letter-spacing:.4px;flex-shrink:0}
+    .vx-doc-ico.pdf{background:#fdeeee;color:#c62828}
+    .vx-doc-ico.vacio{background:#f2f4f7;color:#8a96a6}.vx-doc-ico.vacio ico{width:18px;height:18px}
+    .vx-doc-ver>i{width:10px;height:10px;border-radius:50%;flex-shrink:0}
+    .vx-doc-acc{width:38px;height:38px;border:0;border-radius:10px;background:#f2f4f7;color:#41546b;display:grid;place-items:center;cursor:pointer;flex-shrink:0}
+    .vx-doc-acc ico{width:17px;height:17px}.vx-doc-acc.rojo{color:#c62828}
+
+    .vx-fotos{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .vx-foto{display:flex;flex-direction:column;gap:4px;align-items:stretch;border:0;background:transparent;padding:0;font-family:inherit;cursor:pointer;text-align:center}
+    .vx-foto img,.vx-foto-vacia{width:100%;aspect-ratio:4/3;border-radius:12px;object-fit:cover;background:#f2f4f7}
+    .vx-foto-vacia{display:grid;place-items:center;border:1.5px dashed #cfd7e2;color:#8a96a6}
+    .vx-foto-vacia ico{width:22px;height:22px}
+    .vx-foto small{font-size:11.5px;color:#5d6d80;font-weight:600}
+    .vx-foto.subiendo{opacity:.6;pointer-events:none}
+    .vx-foto-grande{width:100%;max-height:60vh;object-fit:contain;border-radius:14px;background:#f2f4f7;margin:6px 0 12px}
+    .vx-foto-acc{display:flex;align-items:center;justify-content:space-between;gap:10px}
+    .vx-foto-acc .vx-acceso{cursor:pointer}
+    .ax-texto-btn.rojo{color:#c62828}
+    .vx-exp-mio{margin-top:6px}
+
+    .vx-tomar-veh{background:#f4f6fa;border-radius:14px;padding:12px 14px;margin:4px 0 12px;display:flex;flex-direction:column;gap:3px}
+    .vx-tomar-veh b{font-size:16px;color:#14243a}.vx-tomar-veh small{font-size:13px;color:#5d6d80}
+    .vx-dur{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+    .vx-dur button{display:flex;flex-direction:column;align-items:center;gap:3px;border:1.5px solid #e3e8ef;background:#fff;border-radius:14px;padding:12px 6px;font-family:inherit;cursor:pointer;text-align:center}
+    .vx-dur button span{font-size:22px}
+    .vx-dur button b{font-size:13.5px;color:#14243a}
+    .vx-dur button small{font-size:11px;color:#6b7a8d;line-height:1.25}
+    .vx-dur button.on{border-color:#1f8a5b;background:#eef7f2;box-shadow:0 0 0 3px #1f8a5b1f}
+    .vx-nota-ambar{background:#fff7e8;border-radius:10px;padding:9px 11px;color:#7a4b0c!important}
+    .vx-archivo{display:flex;align-items:center;gap:12px;border:1.5px dashed #cfd7e2;border-radius:14px;padding:14px;cursor:pointer;margin:6px 0 12px;background:#fbfcfd}
+    .vx-archivo ico{width:26px;height:26px;color:#1e5aa8;flex-shrink:0}
+    .vx-archivo span{display:flex;flex-direction:column;min-width:0}
+    .vx-archivo b{font-size:14.5px;color:#14243a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .vx-archivo small{font-size:12.5px;color:#6b7a8d}
+    .vx-archivo.on{border-style:solid;border-color:#1f8a5b;background:#eef7f2}
+    .vx-campo textarea{width:100%;border:1px solid #dce2ea;border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;resize:vertical}
+    @media(max-width:520px){.vx-fotos{grid-template-columns:repeat(2,1fr)}.vx-dur button small{display:none}}
     @media(max-width:380px){.ps-dig{width:27px;height:44px}.ps-rollo i{height:44px;font-size:27px}.ps-fugas{grid-template-columns:repeat(2,1fr)}.ps-teclado button{height:54px}.ps-tablero{grid-template-columns:repeat(3,1fr)}}
   `]
 })
@@ -2188,10 +2479,10 @@ export class VehiculosComponent {
         <div class="manual-card sos-card" (click)="$event.stopPropagation()">
           <div class="manual-head sos-head">
             <strong>🚨 Emergencia vehicular</strong>
-            <a href="emergencia.html" target="_blank" rel="noopener">Abrir aparte ↗</a>
+            <a href="emergencia.html?v=3" target="_blank" rel="noopener">Abrir aparte ↗</a>
             <button class="close-button" (click)="emergenciaAbierta=false">×</button>
           </div>
-          <iframe src="emergencia.html" title="Guía de emergencia vehicular"></iframe>
+          <iframe src="emergencia.html?v=3" title="Guía de emergencia vehicular"></iframe>
         </div>
       </div>
 
@@ -8460,7 +8751,7 @@ export class AppComponent {
     if ('serviceWorker' in navigator && window.isSecureContext) {
       this.swRegistro = navigator.serviceWorker.register('sw-dozzer.js').catch(() => null);
       // La guía de emergencia vehicular se descarga de una vez para que abra aunque no haya señal
-      navigator.serviceWorker.ready.then(() => fetch('emergencia.html', { cache: 'no-cache' })).catch(() => {});
+      navigator.serviceWorker.ready.then(() => fetch('emergencia.html?v=3', { cache: 'no-cache' })).catch(() => {});
       // Con la app abierta, tocar un aviso la lleva a la pantalla que corresponde
       navigator.serviceWorker.addEventListener('message', (ev: any) => {
         // Llegó un aviso mientras DOZZER está abierto: se revisa al momento
@@ -8475,6 +8766,7 @@ export class AppComponent {
     if (!this.logged || this.mustChangePassword) return;
     if (ir === 'flota') { this.irVeh('inicio'); return; }
     if (ir === 'pitstop') { this.irVeh('mio'); return; }
+    if (ir === 'vehiculo') { this.irVeh(this.esAdminFlotaUi && !(this.vhPerfil?.vehiculos || []).length ? 'inicio' : 'mio'); return; }
     if (ir === 'requisiciones') { this.section = 'requisiciones'; this.menuCollapsed = true; this.loadRequisiciones(); return; }
     if (ir === 'calibracion' && (this.isAdmin || this.canAuthorize)) { this.irA('calibracion'); return; }
     if (ir === 'autorizaciones' || ir === 'solicitudes') {
@@ -9334,14 +9626,14 @@ export class AppComponent {
 
   // ----- Foto del bien: desde el alta y desde la ficha -----
 
-  private async comprimirFoto(archivo: Blob): Promise<Blob> {
+  private async comprimirFoto(archivo: Blob, max = 1280, calidad = 0.72): Promise<Blob> {
     const img = await this.cargarImagen(archivo);
-    const escala = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const escala = Math.min(1, max / Math.max(img.width, img.height));
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(img.width * escala);
     canvas.height = Math.round(img.height * escala);
     (canvas.getContext('2d') as CanvasRenderingContext2D).drawImage(img, 0, 0, canvas.width, canvas.height);
-    return await new Promise<Blob>((ok, mal) => canvas.toBlob(b => b ? ok(b) : mal(), 'image/jpeg', 0.72));
+    return await new Promise<Blob>((ok, mal) => canvas.toBlob(b => b ? ok(b) : mal(), 'image/jpeg', calidad));
   }
 
   async fotoParaAlta(ev: Event): Promise<void> {
@@ -12277,7 +12569,9 @@ export class AppComponent {
     this.http.get<any>(this.api + '/vehiculos/perfil').subscribe({
       next: p => {
         this.vhIntentos = 0;
-        this.vhPerfil = { ...(p || {}), admin: !!p?.admin || this.isAdmin || this.permissions.includes('VEHICULOS_ADMINISTRAR'), vehiculos: p?.vehiculos || [] };
+        const abiertos = new Set((this.vhPerfil?.vehiculos || []).filter((x: any) => x._papeles).map((x: any) => x.id_vehiculo));
+        this.vhPerfil = { ...(p || {}), admin: !!p?.admin || this.isAdmin || this.permissions.includes('VEHICULOS_ADMINISTRAR'),
+                          vehiculos: (p?.vehiculos || []).map((x: any) => ({ ...x, _papeles: abiertos.has(x.id_vehiculo) })) };
         if (this.vhPerfil.admin && !this.vhDec) this.cargarDecisiones();
         if (this.vhRestaurando) { this.vhRestaurando = false; if (this.section === 'vehiculos' && this.vhPerfil.admin) this.irVeh(this.vh); }
         if (this.section === 'vehiculos' && this.vh === 'inicio' && !this.vhPerfil.admin) this.vh = this.vhPerfil.vehiculos?.length ? 'mio' : 'podio';
@@ -12338,10 +12632,11 @@ export class AppComponent {
 
   private vhRefrescar(): void {
     if (this.esAdminFlotaUi) { this.cargarDecisiones(); this.cargarFlota(); }
+    if (this.section === 'vehiculos' && this.vh === 'mio') this.cargarPerfilVeh();
     const id = this.vhFicha?.id_vehiculo;
     if (id) {
       this.http.get<any>(this.api + '/vehiculos/' + id).subscribe({
-        next: f => { if (this.vhFicha?.id_vehiculo === id) this.vhFicha = { ...f, _hist: this.vhFicha._hist }; },
+        next: f => { if (this.vhFicha?.id_vehiculo === id) this.vhFicha = { ...f, _hist: this.vhFicha._hist, _asig: this.vhFicha._asig, _mantTipo: this.vhFicha._mantTipo, _mantTodos: this.vhFicha._mantTodos }; },
         error: () => { /* se queda como estaba */ }
       });
     }
@@ -12466,6 +12761,9 @@ export class AppComponent {
       case 'nuevo': this.vhNuevo(); break;
       case 'ver_accesos': this.vhVerAccesos(t.ids || []); break;
       case 'ver_sin_responsable': this.vhFiltro = 'sinresp'; this.irVeh('flota'); this.vhAbrirLigar(); break;
+      case 'asig_si': this.vhPost(t, this.api + '/vehiculos/asignaciones/' + t.idAsignacion + '/decidir', { aceptar: true }, 'Listo: ahora es su responsable'); break;
+      case 'asig_no': this.vhPost(t, this.api + '/vehiculos/asignaciones/' + t.idAsignacion + '/decidir', { aceptar: false }, 'Se le avisó que no'); break;
+      case 'abrir': this.vhAbrirFichaId(id); break;
     }
   }
 
@@ -12526,6 +12824,36 @@ export class AppComponent {
         ? this.http.post(this.api + '/vehiculos/pendientes/' + H.idPendiente + '/cerrar', { estado: 'RESUELTO', trabajos: H.trabajos })
         : this.http.post(base + '/servicio', { trabajos: H.trabajos, km: H.km || null });
       mensaje = H.modo === 'listo' ? 'Listo, quedó registrado' : 'Servicio registrado';
+    } else if (H.tipo === 'tomar') {
+      if (H.duracion === 'DIAS' && !H.hasta) { H.error = 'Elige el día en que lo entregas.'; return; }
+      H.guardando = true;
+      this.http.post<any>(base + '/tomar', { qr: H.v.qr, duracion: H.duracion, hasta: H.hasta, motivo: H.motivo }).subscribe({
+        next: r => {
+          this.vhHoja = null;
+          if (r?.solicitud) { this.notificar('exito', 'Se le avisó al administrador', 'Mientras lo confirma, haz el Pit Stop.', 3500); this.psAbrir(H.idVehiculo, H.v.qr); }
+          else { this.notificar('exito', 'Listo, lo traes tú', 'Ahora haz el Pit Stop de salida.', 3000); this.psAbrir(H.idVehiculo); }
+          this.cargarPerfilVeh();
+        },
+        error: (e: any) => { H.guardando = false; H.error = this.mensajeError(e, 'No se pudo registrar.'); }
+      });
+      return;
+    } else if (H.tipo === 'devolver') {
+      req = this.http.post(base + '/devolver', { km: H.km || null }); mensaje = H.admin ? 'Préstamo terminado' : 'Entregado. ¡Gracias!';
+    } else if (H.tipo === 'responsable') {
+      if (H.modo === 'definitivo') { this.vhHoja = null; this.vhResponsableDefinitivo(H.F, H.idPersona); return; }
+      if (!H.hasta) { H.error = 'Elige hasta cuándo.'; return; }
+      req = this.http.post(base + '/prestar', { idPersona: H.idPersona, hasta: H.hasta, motivo: H.motivo }); mensaje = 'Préstamo registrado';
+    } else if (H.tipo === 'mant') {
+      if (!H.mtipo) { H.error = 'Toca qué se le hizo.'; return; }
+      if (!H.fecha) { H.error = 'Elige la fecha.'; return; }
+      req = this.http.post(base + '/mantenimientos', { tipo: H.mtipo, fecha: H.fecha, km: H.km ?? null, km_proximo: H.mtipo === 'AFINACION' ? (H.km_proximo ?? null) : null,
+                                                    fecha_proxima: H.mtipo === 'AFINACION' ? (H.fecha_proxima || null) : null, costo: H.costo ?? null, detalle: H.detalle || null });
+      mensaje = 'Mantenimiento registrado';
+    } else if (H.tipo === 'doc') {
+      if (!H.archivo) { H.error = 'Elige el archivo.'; return; }
+      H.guardando = true;
+      this.vhSubirDoc(H).then(ok => { if (ok) { this.vhHoja = null; this.notificar('exito', 'Papel guardado', '', 1800); this.vhRefrescar(); } });
+      return;
     } else if (H.tipo === 'acceso') {
       if (!String(H.correo || '').includes('@')) { H.error = 'Escribe un correo válido.'; return; }
       H.guardando = true;
@@ -12688,6 +13016,18 @@ export class AppComponent {
   }
 
   vhCambiarResponsable(F: any, idPersona: any): void {
+    const antes = F.id_persona_responsable;
+    // El select regresa a lo que estaba: el cambio se confirma en la hoja
+    F.id_persona_responsable = idPersona;
+    setTimeout(() => F.id_persona_responsable = antes);
+    if (idPersona == null) { this.vhResponsableDefinitivo(F, null); return; }
+    const p = (this.catalogs.personas || []).find((x: any) => x.id_persona === idPersona);
+    this.vhHoja = { tipo: 'responsable', idVehiculo: F.id_vehiculo, placas: F.placas, F, idPersona, modo: 'definitivo', hasta: this.fechaMasDias(7), motivo: '',
+                    titular: F.asignacion?.nombre_anterior || F.responsable_nombre, titulo: this.titulo(this.nombreCorto(p?.nombre_completo || '')) + ' trae el vehículo',
+                    texto: '¿Se queda con él o solo por un tiempo?', boton: 'Guardar' };
+  }
+
+  vhResponsableDefinitivo(F: any, idPersona: any): void {
     this.http.put<any>(this.api + '/vehiculos/' + F.id_vehiculo + '/responsable', { idPersona }).subscribe({
       next: f => { this.vhFicha = { ...f, _hist: F._hist }; this.notificar('exito', 'Responsable actualizado', '', 1800); this.vhRefrescar(); },
       error: e => this.notificar('error', 'No se pudo', this.mensajeError(e, 'Inténtalo de nuevo.'), 4000)
@@ -12703,6 +13043,238 @@ export class AppComponent {
         next: () => { terminar(); this.vhFicha = null; this.notificar('baja', 'Vehículo dado de baja', F.placas, 2000); this.vhRefrescar(); },
         error: e => terminar(this.mensajeError(e, 'No se pudo dar de baja.'))
       })
+    });
+  }
+
+  // ----- Expediente: mantenimiento, papeles, fotos y préstamos -----
+
+  readonly vhTiposDoc = [
+    { k: 'TARJETA', n: 'Tarjeta de circulación' }, { k: 'LICENCIA', n: 'Licencia de manejo' }, { k: 'POLIZA', n: 'Póliza de seguro' },
+    { k: 'VERIFICACION', n: 'Verificación' }, { k: 'TENENCIA', n: 'Tenencia / refrendo' }
+  ];
+  readonly vhPosFoto = [{ k: 'frente', n: 'Frente' }, { k: 'atras', n: 'Atrás' }, { k: 'izquierda', n: 'Lado izquierdo' }, { k: 'derecha', n: 'Lado derecho' }];
+  readonly vhTiposMant = [
+    { k: 'AFINACION', n: 'Afinación / servicio', i: '🛢' }, { k: 'ELECTRICO', n: 'Eléctrico', i: '🔋' }, { k: 'FRENOS', n: 'Suspensión y frenos', i: '🛞' },
+    { k: 'LLANTAS', n: 'Llantas', i: '⭕' }, { k: 'HOJALATERIA', n: 'Hojalatería y pintura', i: '🎨' }, { k: 'LIMPIEZA', n: 'Limpieza', i: '🧽' },
+    { k: 'SINIESTRO', n: 'Siniestro', i: '⚠️' }, { k: 'OTRO', n: 'Otro', i: '📝' }
+  ];
+  readonly vhDuraciones = [
+    { k: 'HOY', n: 'Solo hoy', s: 'Regresa solo a las 23:59', i: '☀️' },
+    { k: 'DIAS', n: 'Unos días', s: 'Hasta 30 días', i: '📅' },
+    { k: 'PERMANENTE', n: 'Me lo asignaron', s: 'Lo confirma el administrador', i: '🔑' }
+  ];
+  private readonly mesesCortos = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+  // Fechas del servidor: "2026-12-01", "2026-12-01T23:59:59…" o milisegundos. Se leen tal cual (hora de México).
+  private partesFecha(f: any): { y: number; m: number; d: number; h: number; mi: number } | null {
+    if (f == null || f === '') return null;
+    if (typeof f === 'number') { const x = new Date(f); return { y: x.getFullYear(), m: x.getMonth() + 1, d: x.getDate(), h: x.getHours(), mi: x.getMinutes() }; }
+    if (Array.isArray(f)) return { y: f[0], m: f[1], d: f[2], h: f[3] || 0, mi: f[4] || 0 };
+    const r = String(f).match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+    return r ? { y: +r[1], m: +r[2], d: +r[3], h: +(r[4] || 0), mi: +(r[5] || 0) } : null;
+  }
+
+  fechaCorta(f: any): string {
+    const p = this.partesFecha(f);
+    return p ? p.d + ' ' + this.mesesCortos[p.m - 1] + ' ' + p.y : '—';
+  }
+
+  mesAnio(f: any): string {
+    const p = this.partesFecha(f);
+    return p ? this.nombreMes(p.m) + ' ' + p.y : '—';
+  }
+
+  textoHasta(f: any): string {
+    const p = this.partesFecha(f);
+    if (!p) return '—';
+    const hoy = new Date(), man = new Date(); man.setDate(man.getDate() + 1);
+    const hh = String(p.h).padStart(2, '0') + ':' + String(p.mi).padStart(2, '0');
+    if (p.y === hoy.getFullYear() && p.m === hoy.getMonth() + 1 && p.d === hoy.getDate()) return 'hoy a las ' + hh;
+    if (p.y === man.getFullYear() && p.m === man.getMonth() + 1 && p.d === man.getDate()) return 'mañana';
+    return 'el ' + p.d + ' ' + this.mesesCortos[p.m - 1];
+  }
+
+  fechaMasDias(n: number): string {
+    const d = new Date(); d.setDate(d.getDate() + n);
+    return this.fechaIso(d);
+  }
+
+  textoProxServicio(M: any): string {
+    const partes: string[] = [];
+    if (M.dias != null) partes.push(M.dias < 0 ? 'se pasó hace ' + (-M.dias) + (M.dias === -1 ? ' día' : ' días') : M.dias === 0 ? 'toca hoy' : M.dias <= 60 ? 'faltan ' + M.dias + (M.dias === 1 ? ' día' : ' días') : 'faltan ' + Math.round(M.dias / 30) + ' meses');
+    if (M.faltan_km != null) partes.push(M.faltan_km <= 0 ? 'se pasó por ' + new Intl.NumberFormat('es-MX').format(-M.faltan_km) + ' km' : 'faltan ' + new Intl.NumberFormat('es-MX').format(M.faltan_km) + ' km');
+    const ult = M.ultimo_fecha ? 'Último: ' + this.fechaCorta(M.ultimo_fecha) + (M.ultimo_km != null ? ' a los ' + new Intl.NumberFormat('es-MX').format(M.ultimo_km) + ' km' : '') : '';
+    return [partes.join(' · '), ult].filter(Boolean).join(' — ') || 'Lo que llegue primero';
+  }
+
+  iconoMant(t: string): string { return this.vhTiposMant.find(x => x.k === t)?.i || '🔧'; }
+  nombreMant(t: string): string { return this.vhTiposMant.find(x => x.k === t)?.n || t; }
+
+  mantTotal(F: any): number {
+    return (F.mantenimientos || []).filter((r: any) => !F._mantTipo || r.tipo === F._mantTipo).length;
+  }
+
+  mantFiltrados(F: any): any[] {
+    const l = (F.mantenimientos || []).filter((r: any) => !F._mantTipo || r.tipo === F._mantTipo);
+    return F._mantTodos ? l : l.slice(0, 4);
+  }
+
+  docDe(F: any, tipo: string): any { return (F.documentos || []).find((d: any) => d.tipo === tipo) || null; }
+  docsOtros(F: any): any[] { return (F.documentos || []).filter((d: any) => d.tipo === 'OTRO'); }
+  fotoDe(F: any, pos: string): any { return (F.fotos || []).find((f: any) => f.posicion === pos) || null; }
+
+  pesoTxt(b: number): string {
+    if (!b) return '';
+    return b >= 1024 * 1024 ? (b / 1024 / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+  }
+
+  textoEstadoAsig(a: any): string {
+    switch (a.estado) {
+      case 'ACTIVA': return 'prestado hasta ' + this.fechaCorta(a.hasta);
+      case 'DEVUELTA': return 'lo entregó el ' + this.fechaCorta(a.devuelto);
+      case 'VENCIDA': return 'préstamo terminado solo el ' + this.fechaCorta(a.devuelto);
+      case 'PERMANENTE': return 'quedó como responsable';
+      case 'CERRADA': return 'préstamo cerrado al cambiar de responsable';
+      case 'RECHAZADA': return 'cambio no aceptado';
+      default: return String(a.estado || '').toLowerCase();
+    }
+  }
+
+  textoBotonTomar(H: any): string {
+    if (H.duracion === 'PERMANENTE') return 'Avisar al administrador';
+    return 'Me lo llevo · hacer Pit Stop';
+  }
+
+  vhSoloPit(H: any): void {
+    this.vhHoja = null;
+    this.psAbrir(H.idVehiculo, H.v?.qr);
+  }
+
+  vhHojaDevolver(F: any): void {
+    const A = F.asignacion;
+    const admin = this.esAdminFlotaUi && !!this.vhFicha;
+    this.vhHoja = { tipo: 'devolver', idVehiculo: F.id_vehiculo, placas: F.placas, admin, kmAntes: F.km_actual, km: null,
+                    titulo: admin ? '¿Terminar el préstamo?' : '¿Entregas el vehículo?',
+                    texto: 'Regresa a ' + this.titulo(this.nombreCorto(A?.nombre_anterior || 'su responsable')) + '.', boton: admin ? 'Terminar préstamo' : 'Entregar' };
+  }
+
+  vhDecidir(F: any, idAsig: any, aceptar: boolean): void {
+    this.http.post(this.api + '/vehiculos/asignaciones/' + idAsig + '/decidir', { aceptar }).subscribe({
+      next: () => { this.notificar('exito', aceptar ? 'Ahora es su responsable' : 'Se le avisó que no', '', 2000); this.vhRefrescar(); },
+      error: e => this.notificar('error', 'No se pudo', this.mensajeError(e, 'Inténtalo de nuevo.'), 4000)
+    });
+  }
+
+  vhHojaMant(F: any): void {
+    this.vhHoja = { tipo: 'mant', idVehiculo: F.id_vehiculo, placas: F.placas, titulo: 'Registrar mantenimiento', texto: '¿Qué se le hizo?',
+                    mtipo: 'AFINACION', fecha: this.fechaMasDias(0), km: F.km_actual ?? null, km_proximo: null, fecha_proxima: this.fechaMasMeses(6), costo: null, detalle: '', boton: 'Guardar' };
+  }
+
+  vhBorrarMant(F: any, r: any): void {
+    this.abrirDialogo({
+      tipo: 'peligro', icono: '✗', titulo: '¿Borrar este registro?', mensaje: this.nombreMant(r.tipo) + (r.fecha ? ' del ' + this.fechaCorta(r.fecha) : '') + '. Queda anotado en el historial.',
+      textoConfirmar: 'Borrar', textoCancelar: 'Cancelar',
+      accion: terminar => this.http.delete<any>(this.api + '/vehiculos/mantenimientos/' + r.id_mantenimiento).subscribe({
+        next: () => { terminar(); this.notificar('baja', 'Registro borrado', '', 1800); this.vhRefrescar(); },
+        error: e => terminar(this.mensajeError(e, 'No se pudo borrar.'))
+      })
+    });
+  }
+
+  vhHojaDoc(F: any, tipo: string): void {
+    const n = this.vhTiposDoc.find(t => t.k === tipo)?.n || 'Otro papel';
+    const d = this.docDe(F, tipo);
+    this.vhHoja = { tipo: 'doc', idVehiculo: F.id_vehiculo, placas: F.placas, dtipo: tipo, archivo: null, vigencia: d?.vigencia ? String(d.vigencia).substring(0, 10) : '',
+                    titulo: n, texto: d && tipo !== 'OTRO' ? 'El nuevo reemplaza al que ya está.' : 'Sube el PDF escaneado o tómale una foto.', boton: 'Guardar' };
+  }
+
+  vhElegirDoc(H: any, ev: Event): void {
+    const input = ev.target as HTMLInputElement;
+    const f = input.files?.[0];
+    input.value = '';
+    if (!f) return;
+    H.error = '';
+    const esPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+    if (!esPdf && !f.type.startsWith('image/')) { H.error = 'Solo PDF o fotos.'; return; }
+    if (esPdf && f.size > 3 * 1024 * 1024) { H.error = 'El PDF pesa ' + this.pesoTxt(f.size) + '. El máximo es 3 MB: escanéalo en menor calidad o súbelo como foto.'; return; }
+    H.archivo = f;
+  }
+
+  private async vhSubirDoc(H: any): Promise<boolean> {
+    try {
+      const f: File = H.archivo;
+      const esPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
+      // Las fotos se comprimen (un papel se lee bien a 1800 px y pesa ~300 KB)
+      const datos: Blob = esPdf ? f : await this.comprimirFoto(f, 1800, 0.8);
+      const nombre = esPdf ? f.name : f.name.replace(/\.[^.]+$/, '') + '.jpg';
+      const fd = new FormData();
+      fd.append('tipo', H.dtipo);
+      if (H.vigencia) fd.append('vigencia', H.vigencia);
+      fd.append('archivo', datos, nombre);
+      await new Promise<void>((ok, mal) => this.http.post(this.api + '/vehiculos/' + H.idVehiculo + '/documentos', fd).subscribe({ next: () => ok(), error: e => mal(e) }));
+      return true;
+    } catch (e: any) {
+      H.guardando = false;
+      H.error = e?.status ? this.mensajeError(e, 'No se pudo subir.') : 'No se pudo leer el archivo.';
+      return false;
+    }
+  }
+
+  vhVerDoc(d: any): void {
+    // La ventana se abre al tocar (si se abre después, el navegador la bloquea)
+    const w = window.open('', '_blank');
+    if (w) w.document.write('<p style="font-family:sans-serif;padding:20px">Abriendo…</p>');
+    this.http.get(this.api + '/vehiculos/documentos/' + d.id_documento, { responseType: 'blob' }).subscribe({
+      next: b => {
+        const url = URL.createObjectURL(b);
+        if (w) w.location.href = url; else window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 120000);
+      },
+      error: e => { w?.close(); this.notificar('error', 'No se pudo abrir', this.mensajeError(e, 'Inténtalo de nuevo.'), 4000); }
+    });
+  }
+
+  vhBorrarDoc(F: any, d: any): void {
+    const n = this.vhTiposDoc.find(t => t.k === d.tipo)?.n || d.nombre || 'este papel';
+    this.abrirDialogo({
+      tipo: 'peligro', icono: '✗', titulo: '¿Borrar ' + n.toLowerCase() + '?', mensaje: 'Se quita el archivo de ' + F.placas + '.',
+      textoConfirmar: 'Borrar', textoCancelar: 'Cancelar',
+      accion: terminar => this.http.delete(this.api + '/vehiculos/documentos/' + d.id_documento).subscribe({
+        next: () => { terminar(); this.notificar('baja', 'Papel borrado', '', 1800); this.vhRefrescar(); },
+        error: e => terminar(this.mensajeError(e, 'No se pudo borrar.'))
+      })
+    });
+  }
+
+  async vhSubirFoto(F: any, pos: string, ev: Event): Promise<void> {
+    const input = ev.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!archivo || F['_sub_' + pos]) return;
+    F['_sub_' + pos] = true;
+    try {
+      const blob = await this.comprimirFoto(archivo);
+      const fd = new FormData();
+      fd.append('posicion', pos);
+      fd.append('foto', blob, pos + '.jpg');
+      const r: any = await new Promise((ok, mal) => this.http.post<any>(this.api + '/vehiculos/' + F.id_vehiculo + '/fotos', fd).subscribe({ next: ok, error: mal }));
+      F.fotos = [...(F.fotos || []).filter((f: any) => f.posicion !== pos), { posicion: pos, mini: r?.mini || null, url: r?.url || null }];
+      this.notificar('exito', 'Foto guardada', '', 1500);
+    } catch (e: any) {
+      this.notificar('error', 'No se pudo subir la foto', e?.status ? this.mensajeError(e, 'Inténtalo de nuevo.') : 'No se pudo leer la foto.', 4000);
+    } finally {
+      F['_sub_' + pos] = false;
+    }
+  }
+
+  vhVerFoto(F: any, p: any, f: any, admin: boolean): void {
+    this.vhHoja = { tipo: 'foto', F, pos: p.k, f, admin, placas: F.placas, titulo: p.n };
+  }
+
+  vhBorrarFoto(H: any): void {
+    this.http.delete(this.api + '/vehiculos/' + H.F.id_vehiculo + '/fotos/' + H.pos).subscribe({
+      next: () => { H.F.fotos = (H.F.fotos || []).filter((f: any) => f.posicion !== H.pos); this.vhHoja = null; this.notificar('baja', 'Foto borrada', '', 1500); },
+      error: e => H.error = this.mensajeError(e, 'No se pudo borrar.')
     });
   }
 
@@ -12741,12 +13313,100 @@ export class AppComponent {
 
   // ----- Importar el Excel (con revisión de errores antes de guardar) -----
 
-  vhElegirExcel(): void {
+  vhElegirExcel(mantenimiento = false): void {
     const inp = document.createElement('input');
     inp.type = 'file';
     inp.accept = '.xlsx,.xls';
-    inp.onchange = () => { const f = inp.files?.[0]; if (f) this.vhLeerExcel(f); };
+    inp.onchange = () => { const f = inp.files?.[0]; if (f) { if (mantenimiento) this.vhLeerExcelMant(f); else this.vhLeerExcel(f); } };
     inp.click();
+  }
+
+  // Hoja "Mantenimiento" del Formato Vehicular: columnas agrupadas por tipo de servicio, con fechas a veces escritas como texto
+  async vhLeerExcelMant(archivo: File): Promise<void> {
+    try {
+      const wb = XLSX.read(await archivo.arrayBuffer(), { type: 'array', cellDates: true });
+      const nombre = wb.SheetNames.find(n => this.vhClave(n).includes('MANTENIMIENTO'));
+      if (!nombre) { this.notificar('error', 'No encontré la hoja "Mantenimiento"', 'Usa el archivo Formato Vehicular.', 5000); return; }
+      const filas = XLSX.utils.sheet_to_json<any[]>(wb.Sheets[nombre], { header: 1, raw: true, defval: null });
+      // Encabezados: se busca cada grupo en las primeras filas
+      const col: any = {};
+      let ultimaEnc = -1, filaGrupos = -1;
+      const claves: [string, (k: string) => boolean][] = [
+        ['placas', k => k === 'PLACAS'], ['siniestro', k => k === 'SINIESTRO'], ['afinacion', k => k === 'AFINACION'], ['af15', k => /^15000KM/.test(k)],
+        ['electrico', k => k.startsWith('SERVICIOELECTRICO')], ['frenos', k => k.includes('FRENOS')], ['llantas', k => k.includes('LLANTAS')],
+        ['hojalateria', k => k.startsWith('HOJALATERIA')], ['limpieza', k => k.startsWith('LIMPIEZA')]
+      ];
+      for (let i = 0; i < Math.min(10, filas.length); i++) {
+        (filas[i] || []).forEach((c: any, j: number) => {
+          const k = this.vhClave(c);
+          for (const [n, prueba] of claves) if (col[n] === undefined && prueba(k)) { col[n] = j; ultimaEnc = Math.max(ultimaEnc, i); if (n === 'afinacion') filaGrupos = i; }
+        });
+      }
+      if (filaGrupos >= 0) (filas[filaGrupos] || []).forEach((c: any, j: number) => { if (col.obs === undefined && this.vhClave(c) === 'OBSERVACIONES' && j > (col.limpieza ?? 0)) col.obs = j; });
+      if (col.placas === undefined || col.afinacion === undefined) { this.notificar('error', 'La hoja no tiene el formato esperado', 'Faltan las columnas PLACAS o AFINACIÓN.', 5000); return; }
+      // La fila de encabezados más baja trae "FECHA INICIO / KM INICIAL…": los datos empiezan después
+      for (let i = ultimaEnc; i < Math.min(12, filas.length); i++) if ((filas[i] || []).some((c: any) => this.vhClave(c) === 'FECHAINICIO')) ultimaEnc = Math.max(ultimaEnc, i);
+      const MESES: any = { ENERO: 1, FEBRERO: 2, MARZO: 3, ABRIL: 4, MAYO: 5, JUNIO: 6, JULIO: 7, AGOSTO: 8, SEPTIEMBRE: 9, SETIEMBRE: 9, OCTUBRE: 10, NOVIEMBRE: 11, NOBIEMBRE: 11, DICIEMBRE: 12 };
+      const iso = (y: number, m: number, d: number) => { const x = new Date(y, m - 1, d); return x.getMonth() === m - 1 ? this.fechaIso(x) : null; };
+      const fechasEn = (t: any): string[] => {
+        const s = String(t ?? '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+        const r: string[] = [];
+        for (const m of s.matchAll(/(\d{1,2})\s*[\/-]\s*(\d{1,2})\s*[\/-]\s*(\d{4})/g)) { const f = iso(+m[3], +m[2], +m[1]); if (f) r.push(f); }
+        for (const m of s.matchAll(/(\d{1,2})\s+DE\s+([A-Z]+)\s+(?:DEL?\s+)?(\d{4})/g)) { if (MESES[m[2]]) { const f = iso(+m[3], MESES[m[2]], +m[1]); if (f) r.push(f); } }
+        return r.sort();
+      };
+      const fecha = (v: any): { f: string | null; t: string | null } => {
+        if (v == null || String(v).trim() === '') return { f: null, t: null };
+        if (v instanceof Date && !isNaN(v.getTime())) return { f: this.fechaIso(v), t: null };
+        const t = String(v).trim(), fs = fechasEn(t);
+        return { f: fs.length ? fs[fs.length - 1] : null, t };
+      };
+      const mesAnio = (v: any): string | null => {
+        if (v instanceof Date && !isNaN(v.getTime())) return this.fechaIso(v);
+        const m = String(v ?? '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '').match(/([A-Z]+)\s*(\d{4})/);
+        return m && MESES[m[1]] ? iso(+m[2], MESES[m[1]], 1) : null;
+      };
+      const km = (v: any): { n: number | null; t: string | null } => {
+        if (v == null || String(v).trim() === '') return { n: null, t: null };
+        if (typeof v === 'number') return { n: Math.round(v), t: null };
+        const s = String(v).trim();
+        return /^[\d,.\s]+(KM)?$/i.test(s) ? { n: +s.replace(/\D/g, ''), t: null } : { n: null, t: s };
+      };
+      const texto = (...p: any[]) => p.filter(x => x != null && String(x).trim()).map(x => String(x).trim()).join(' · ').slice(0, 1500) || null;
+      const costo = (t: string | null) => { const m = (t || '').match(/\$\s*([\d,]+(?:\.\d{1,2})?)/g); return m && m.length === 1 ? +m[0].replace(/[^\d.]/g, '') : null; };
+      const val = (f: any[], j: number | undefined, d = 0) => j === undefined ? null : f[j + d];
+      const regs: any[] = [];
+      const placasVistas = new Set<string>();
+      for (const f of filas.slice(ultimaEnc + 1)) {
+        if (!f) continue;
+        const crudo = val(f, col.placas);
+        if (!crudo) continue;
+        const placas = String(crudo).toUpperCase().match(/[A-Z0-9]{2,4}-[A-Z0-9]{3,4}-[A-Z0-9]/g) || [String(crudo).trim().toUpperCase()];
+        const propios: any[] = [];
+        for (const j of [col.afinacion, col.af15]) {
+          if (j === undefined || [0, 1, 2, 3].every(d => val(f, j, d) == null)) continue;
+          const fe = fecha(val(f, j)), ki = km(val(f, j, 1)), kf = km(val(f, j, 2)), det = texto(fe.t, ki.t, kf.t);
+          propios.push({ tipo: 'AFINACION', fecha: fe.f, km: ki.n, km_proximo: kf.n, fecha_proxima: mesAnio(val(f, j, 3)), detalle: det, costo: costo(det) });
+        }
+        for (const [k, tipo] of [['siniestro', 'SINIESTRO'], ['electrico', 'ELECTRICO'], ['frenos', 'FRENOS'], ['llantas', 'LLANTAS'], ['hojalateria', 'HOJALATERIA'], ['limpieza', 'LIMPIEZA']]) {
+          const j = col[k];
+          if (j === undefined || (val(f, j) == null && val(f, j, 1) == null)) continue;
+          const fe = fecha(val(f, j)), o = val(f, j, 1);
+          const f2 = fe.f || (o != null ? (fechasEn(o).pop() || null) : null), det = texto(fe.t, o);
+          propios.push({ tipo, fecha: f2, detalle: det, costo: costo(det) });
+        }
+        if (col.obs !== undefined && val(f, col.obs) != null) {
+          const o = String(val(f, col.obs));
+          propios.push({ tipo: 'OTRO', fecha: fechasEn(o).pop() || null, detalle: texto(o), costo: costo(o) });
+        }
+        for (const p of placas) { placasVistas.add(p); for (const r of propios) regs.push({ ...r, placas: p }); }
+      }
+      if (!regs.length) { this.notificar('error', 'No encontré mantenimientos', 'La hoja "Mantenimiento" está vacía.', 5000); return; }
+      const conteo = this.vhTiposMant.map(t => ({ tipo: t.k, n: regs.filter(r => r.tipo === t.k).length })).filter(c => c.n);
+      this.vhImport = { modo: 'mant', archivo: archivo.name, filas: regs, conteo, placas: placasVistas.size, sinFecha: regs.filter(r => !r.fecha).length, guardando: false, resultado: null };
+    } catch {
+      this.notificar('error', 'No se pudo leer el archivo', 'Revisa que sea un Excel (.xlsx).', 5000);
+    }
   }
 
   private vhClave(h: any): string {
@@ -12829,7 +13489,8 @@ export class AppComponent {
     const I = this.vhImport;
     if (!I || I.guardando) return;
     I.guardando = true;
-    this.http.post<any>(this.api + '/vehiculos/importar', { filas: I.filas }).subscribe({
+    const url = I.modo === 'mant' ? '/vehiculos/mantenimientos/importar' : '/vehiculos/importar';
+    this.http.post<any>(this.api + url, { filas: I.filas }).subscribe({
       next: r => { I.guardando = false; I.resultado = r; this.vhRefrescar(); this.cargarPerfilVeh(); },
       error: e => { I.guardando = false; this.notificar('error', 'No se pudo importar', this.mensajeError(e, 'Inténtalo de nuevo.'), 6000); }
     });
@@ -12908,7 +13569,21 @@ export class AppComponent {
     c = c.toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (!c) return;
     this.http.get<any>(this.api + '/vehiculos/qr/' + encodeURIComponent(c)).subscribe({
-      next: r => { this.vhCerrarEscaner(); this.psAbrir(r.id_vehiculo, r.qr); },
+      next: r => {
+        this.vhCerrarEscaner();
+        if (r.es_mio) { this.psAbrir(r.id_vehiculo, r.qr); return; }
+        // Es su vehículo y alguien lo traía prestado: lo recupera directo
+        if (r.es_titular) {
+          this.http.post<any>(this.api + '/vehiculos/' + r.id_vehiculo + '/tomar', { qr: r.qr, duracion: 'HOY' }).subscribe({
+            next: () => { this.notificar('exito', 'Recuperaste tu vehículo', 'Se terminó el préstamo de ' + this.titulo(this.nombreCorto(r.asignacion?.nombre || '')) + '.', 3500);
+                          this.cargarPerfilVeh(); this.psAbrir(r.id_vehiculo); },
+            error: e => this.notificar('error', 'No se pudo', this.mensajeError(e, 'Inténtalo de nuevo.'), 4000)
+          });
+          return;
+        }
+        this.vhHoja = { tipo: 'tomar', v: r, idVehiculo: r.id_vehiculo, placas: r.placas, titulo: '¿Te llevas este vehículo?',
+                        texto: 'Así queda registrado quién lo trae y hasta cuándo.', duracion: 'HOY', hasta: this.fechaMasDias(1), motivo: '' };
+      },
       error: e => {
         const msg = this.mensajeError(e, 'Ese QR no es de un vehículo de DOZZER.');
         if (this.vhEsc) { this.vhEsc.error = msg; this.vhTimer = setTimeout(() => this.vhEscanearReanudar(), 1500); }

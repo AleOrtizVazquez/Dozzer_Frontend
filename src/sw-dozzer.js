@@ -4,7 +4,7 @@
 // - Recibe los avisos (Web Push) aunque la app esté cerrada.
 // Los datos (API en Render) y las fotos (Cloudinary) no pasan por aquí: los maneja la app.
 
-const CACHE = 'dozzer-app-v2';
+const CACHE = 'dozzer-app-v3';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil((async () => {
