@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c62828">
+<title>Emergencia vehicular · DOZZER</title>
+<style>
+  /* ============================================================
+     DATOS DE CONTACTO — edita aquí cuando los tengas.
+     (Si un teléfono queda vacío, el botón aparece como "pendiente".)
+     ============================================================ */
+</style>
+<script>
+  window.CONTACTOS = {
+    aseguradora:      { nombre: 'Aseguradora', telefono: '', poliza: '' },
+    dozzer:           { nombre: 'Recursos Materiales DOZZER', persona: 'Juan Carlos Zuno Muñiz', telefono: '' }
+  };
+</script>
+<style>
+  :root{--rojo:#c62828;--rojo2:#e53935;--navy:#17263d;--gris:#5f6d80;--fondo:#f5f6f8;--linea:#e2e7ee;--ambar:#f59e0b;--verde:#1f8a5b}
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--fondo);color:#1f2d3f;line-height:1.45}
+  a{color:inherit}
+
+  /* Cabecera */
+  .alerta{background:linear-gradient(135deg,#b71c1c,#e53935);color:#fff;padding:calc(16px + env(safe-area-inset-top)) 18px 18px}
+  .alerta .in{max-width:760px;margin:0 auto}
+  .alerta h1{margin:0;font-size:22px;line-height:1.2;display:flex;align-items:center;gap:10px}
+  .alerta p{margin:6px 0 0;font-size:15px;opacity:.95}
+  .calma{display:inline-block;margin-top:10px;background:#ffffff26;border:1px solid #ffffff55;border-radius:999px;padding:5px 12px;font-weight:800;font-size:13px;letter-spacing:.3px}
+
+  main{max-width:760px;margin:0 auto;padding:14px 14px calc(40px + env(safe-area-inset-bottom))}
+
+  /* Botones de llamada */
+  .llamar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:-4px}
+  .tel{display:flex;align-items:center;gap:12px;text-decoration:none;background:#fff;border:2px solid var(--linea);border-radius:16px;padding:12px 14px;min-height:72px;box-shadow:0 4px 14px #17263d10}
+  .tel .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex-shrink:0;color:#fff;font-weight:900;font-size:15px}
+  .tel strong{display:block;font-size:16px;color:var(--navy)}
+  .tel small{display:block;font-size:12.5px;color:var(--gris)}
+  .tel.e911{grid-column:1/-1;background:var(--rojo);border-color:var(--rojo);min-height:84px}
+  .tel.e911 .ic{background:#fff;color:var(--rojo);font-size:17px;width:54px;height:54px}
+  .tel.e911 strong{color:#fff;font-size:22px}
+  .tel.e911 small{color:#ffe3e3;font-size:13.5px}
+  .tel.seg .ic{background:#1e5aa8}
+  .tel.doz .ic{background:var(--navy)}
+  .tel.pend{opacity:.7;border-style:dashed;cursor:default}
+  .tel.pend small{color:#a1580b;font-weight:700}
+  .extra{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+  .mini{flex:1 1 150px;display:flex;align-items:center;gap:8px;text-decoration:none;background:#fff;border:1px solid var(--linea);border-radius:12px;padding:9px 12px;font-size:13.5px}
+  .mini b{font-size:15px;color:var(--navy)}
+  .poliza{grid-column:1/-1;background:#eef4fc;border:1px solid #cfe0f5;border-radius:12px;padding:9px 12px;font-size:13.5px;color:#1e4a80}
+
+  h2{font-size:13px;letter-spacing:.8px;text-transform:uppercase;color:var(--gris);margin:22px 4px 10px}
+
+  /* Pasos */
+  .paso{display:flex;gap:14px;background:#fff;border:1px solid var(--linea);border-radius:18px;padding:14px;margin-bottom:10px;align-items:flex-start}
+  .paso .ilus{width:96px;height:96px;flex-shrink:0;border-radius:14px;background:#fdf1f1;display:grid;place-items:center;position:relative}
+  .paso .ilus svg{width:76px;height:76px}
+  .paso .num{position:absolute;top:-8px;left:-8px;width:28px;height:28px;border-radius:50%;background:var(--rojo);color:#fff;font-weight:900;font-size:14px;display:grid;place-items:center;border:3px solid #fff}
+  .paso h3{margin:2px 0 6px;font-size:17px;color:var(--navy)}
+  .paso ul{margin:0;padding-left:18px;font-size:14.5px}
+  .paso li{margin:3px 0}
+  .no{color:var(--rojo);font-weight:800}
+  .paso.amb .ilus{background:#fff6e5}.paso.amb .num{background:var(--ambar)}
+  .paso.azu .ilus{background:#eaf2fc}.paso.azu .num{background:#1e5aa8}
+  .paso.ver .ilus{background:#e9f6ef}.paso.ver .num{background:var(--verde)}
+
+  /* Checklist de fotos */
+  .fotos{background:#fff;border:1px solid var(--linea);border-radius:18px;padding:6px 6px}
+  .fotos label{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;font-size:15px;cursor:pointer}
+  .fotos label+label{border-top:1px solid #f0f2f5}
+  .fotos input{width:22px;height:22px;accent-color:var(--verde);flex-shrink:0}
+  .fotos input:checked+span{text-decoration:line-through;color:#8b97a6}
+  .fotos .av{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 4px;font-size:13px;color:var(--gris)}
+  .fotos .av button{border:0;background:none;color:#1e5aa8;font-weight:700;font-size:13px;cursor:pointer}
+
+  /* Casos especiales */
+  details{background:#fff;border:1px solid var(--linea);border-radius:16px;margin-bottom:10px;overflow:hidden}
+  summary{list-style:none;cursor:pointer;padding:15px 16px;display:flex;align-items:center;gap:12px;font-weight:800;font-size:16px;color:var(--navy)}
+  summary::-webkit-details-marker{display:none}
+  summary .e{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:20px;background:#f2f4f7;flex-shrink:0}
+  summary .f{margin-left:auto;color:#9aa6b6;transition:transform .2s}
+  details[open] summary .f{transform:rotate(180deg)}
+  details .c{padding:0 16px 14px 68px;font-size:14.5px}
+  details .c ol,details .c ul{margin:0;padding-left:18px}
+  details .c li{margin:4px 0}
+
+  .nota{background:#fff8eb;border:1px solid #f3d9a6;color:#7a4b0c;border-radius:12px;padding:10px 12px;font-size:13.5px;margin-top:12px}
+  footer{text-align:center;color:#8a96a6;font-size:12px;padding:16px 10px 0}
+
+  @media(max-width:520px){
+    .paso{padding:12px;gap:12px}
+    .paso .ilus{width:72px;height:72px}
+    .paso .ilus svg{width:58px;height:58px}
+    .paso h3{font-size:16px}
+    details .c{padding-left:16px}
+  }
+  @media print{.tel,.fotos .av button{display:none}}
+</style>
+</head>
+<body>
+
+<div class="alerta">
+  <div class="in">
+    <h1>
+      <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/></svg>
+      ¿Tuviste un percance con el vehículo?
+    </h1>
+    <p>Sigue estos pasos en orden. Tu seguridad y la de los demás va primero; el vehículo después.</p>
+    <span class="calma">1 · CALMA &nbsp;·&nbsp; 2 · SEGURIDAD &nbsp;·&nbsp; 3 · LLAMAR &nbsp;·&nbsp; 4 · EVIDENCIA</span>
+  </div>
+</div>
+
+<main>
+  <h2>Llama ahora</h2>
+  <div class="llamar" id="llamar">
+    <a class="tel e911" href="tel:911">
+      <span class="ic">911</span>
+      <span><strong>Emergencias 911</strong><small>Si hay heridos, fuego, fuga o riesgo en la vía</small></span>
+    </a>
+    <!-- aseguradora y DOZZER se llenan desde CONTACTOS -->
+  </div>
+
+  <h2>Qué hacer, paso a paso</h2>
+
+  <div class="paso">
+    <div class="ilus"><span class="num">1</span>
+      <svg viewBox="0 0 80 80" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M14 48l6-15c1-3 3-4 6-4h28c3 0 5 1 6 4l6 15" stroke="#17263d" stroke-width="3.5"/>
+        <rect x="10" y="46" width="60" height="14" rx="4" fill="#e53935" stroke="#17263d" stroke-width="3.5"/>
+        <circle cx="23" cy="62" r="5" fill="#17263d"/><circle cx="57" cy="62" r="5" fill="#17263d"/>
+        <circle cx="16" cy="52" r="3" fill="#ffc107"/><circle cx="64" cy="52" r="3" fill="#ffc107"/>
+        <path d="M7 42l-4-3M7 54H2M73 42l4-3M73 54h5" stroke="#f59e0b" stroke-width="3"/>
+        <path d="M26 30l4-8h20l4 8" stroke="#17263d" stroke-width="3"/>
+      </svg>
+    </div>
+    <div>
+      <h3>Detente y ponte a salvo</h3>
+      <ul>
+        <li>Enciende las <b>luces intermitentes</b> y apaga el motor.</li>
+        <li>Si puedes, orilla el vehículo fuera del carril.</li>
+        <li>Bájate por el lado <b>contrario al tráfico</b> y colócate detrás de la barrera o banqueta.</li>
+        <li class="no">No fumes ni enciendas nada cerca del vehículo.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="paso">
+    <div class="ilus"><span class="num">2</span>
+      <svg viewBox="0 0 80 80" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="24" y="8" width="32" height="60" rx="6" fill="#fff" stroke="#17263d" stroke-width="3.5"/>
+        <path d="M35 14h10" stroke="#17263d" stroke-width="3"/>
+        <rect x="28" y="20" width="24" height="38" rx="2" fill="#e53935"/>
+        <path d="M40 30v18M31 39h18" stroke="#fff" stroke-width="5"/>
+        <circle cx="40" cy="63" r="2" fill="#17263d"/>
+      </svg>
+    </div>
+    <div>
+      <h3>¿Hay heridos? Llama al 911</h3>
+      <ul>
+        <li>Revisa si tú, tus acompañantes o los otros involucrados están lesionados.</li>
+        <li>Llama al <b>911</b> y di: dónde estás (calle, km, referencia), cuántos heridos y qué pasó.</li>
+        <li class="no">No muevas a un herido, salvo que haya fuego o peligro inmediato.</li>
+        <li>No le des agua ni comida; mantenlo abrigado y acompañado.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="paso amb">
+    <div class="ilus"><span class="num">3</span>
+      <svg viewBox="0 0 80 80" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M40 10 10 64h60L40 10z" fill="#fff" stroke="#e53935" stroke-width="5"/>
+        <path d="M40 30 26 56h28L40 30z" fill="#ffc107"/>
+        <path d="M6 72h68" stroke="#17263d" stroke-width="3.5"/>
+      </svg>
+    </div>
+    <div>
+      <h3>Señaliza el lugar</h3>
+      <ul>
+        <li>Ponte el <b>chaleco reflejante</b> si lo hay.</li>
+        <li>Coloca los <b>triángulos</b>: uno a unos 50 m detrás del vehículo (100 m en carretera).</li>
+        <li>De noche, usa la linterna o la del celular para que te vean.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="paso azu">
+    <div class="ilus"><span class="num">4</span>
+      <svg viewBox="0 0 80 80" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M40 8l24 9v18c0 17-11 28-24 35C27 63 16 52 16 35V17l24-9z" fill="#1e5aa8" stroke="#17263d" stroke-width="3"/>
+        <path d="M29 39l8 8 15-17" stroke="#fff" stroke-width="5"/>
+      </svg>
+    </div>
+    <div>
+      <h3>Reporta a la aseguradora</h3>
+      <ul>
+        <li>Llama <b>antes de mover el vehículo</b> (salvo que estorbe o sea peligroso) y <b>antes de acordar nada</b>.</li>
+        <li>Ten a la mano el número de póliza y las placas.</li>
+        <li>Anota el <b>número de reporte</b> y el nombre de quien te atiende.</li>
+        <li class="no">No aceptes la culpa, no firmes nada y no negocies dinero con el otro conductor.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="paso ver">
+    <div class="ilus"><span class="num">5</span>
+      <svg viewBox="0 0 80 80" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M10 28c0-3 2-5 5-5h10l5-7h20l5 7h10c3 0 5 2 5 5v32c0 3-2 5-5 5H15c-3 0-5-2-5-5V28z" fill="#1f8a5b" stroke="#17263d" stroke-width="3"/>
+        <circle cx="40" cy="43" r="13" fill="#fff" stroke="#17263d" stroke-width="3"/>
+        <circle cx="40" cy="43" r="6" fill="#17263d"/>
+        <circle cx="62" cy="31" r="2.5" fill="#fff"/>
+      </svg>
+    </div>
+    <div>
+      <h3>Toma fotos y datos</h3>
+      <ul>
+        <li>Fotos de todo antes de que se muevan los vehículos (usa la lista de abajo).</li>
+        <li>Del otro conductor: nombre, teléfono, licencia, placas, aseguradora y póliza.</li>
+        <li>Si hay testigos, pide su nombre y teléfono.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="paso">
+    <div class="ilus" style="background:#eef1f6"><span class="num" style="background:#17263d">6</span>
+      <svg viewBox="0 0 80 80" fill="none" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 18c0-4 3-7 7-7h42c4 0 7 3 7 7v28c0 4-3 7-7 7H34l-14 12V53h-1c-4 0-7-3-7-7V18z" fill="#17263d"/>
+        <path d="M26 27h28M26 37h18" stroke="#fff" stroke-width="4"/>
+      </svg>
+    </div>
+    <div>
+      <h3>Avisa a DOZZER</h3>
+      <ul>
+        <li>Llama a Recursos Materiales en cuanto estés a salvo (botón de arriba).</li>
+        <li>Comparte tu <b>ubicación</b>, el número de reporte del seguro y las fotos por WhatsApp.</li>
+        <li>Espera al ajustador. Lee todo antes de firmar y <b>pide copia</b> de lo que firmes.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Fotos que debes tomar</h2>
+  <div class="fotos" id="fotos">
+    <label><input type="checkbox"><span>Vista general del lugar (de lejos, con calles o señales)</span></label>
+    <label><input type="checkbox"><span>Los 4 lados de tu vehículo</span></label>
+    <label><input type="checkbox"><span>Acercamiento a cada daño</span></label>
+    <label><input type="checkbox"><span>Placas de todos los vehículos involucrados</span></label>
+    <label><input type="checkbox"><span>Posición final de los vehículos</span></label>
+    <label><input type="checkbox"><span>Licencia y póliza del otro conductor</span></label>
+    <label><input type="checkbox"><span>Marcas en el piso, piezas sueltas, semáforos o baches</span></label>
+    <div class="av"><span id="fotos-cuenta">0 de 7</span><button type="button" id="fotos-limpiar">Reiniciar lista</button></div>
+  </div>
+
+  <h2>Otros casos</h2>
+
+  <details>
+    <summary><span class="e">🚙</span>Solo fue un golpe, sin heridos<span class="f">▾</span></summary>
+    <div class="c"><ol>
+      <li>Intermitentes y, si estorbas, orilla con cuidado (toma fotos antes).</li>
+      <li>Llama a la aseguradora y espera al ajustador.</li>
+      <li>Intercambia datos con el otro conductor de forma respetuosa.</li>
+      <li>Si llega tránsito o policía, coopera y anota su número de unidad.</li>
+      <li>Avisa a DOZZER y envía fotos y número de reporte.</li>
+    </ol></div>
+  </details>
+
+  <details>
+    <summary><span class="e">🚨</span>Me robaron el vehículo o hubo asalto<span class="f">▾</span></summary>
+    <div class="c"><ol>
+      <li class="no">No pongas resistencia. Tu vida vale más que el vehículo.</li>
+      <li>Ve a un lugar seguro y llama al <b>911</b>: placas, color, modelo, hora y hacia dónde se fue.</li>
+      <li>Reporta el robo a la aseguradora en cuanto puedas.</li>
+      <li>Avisa a DOZZER de inmediato.</li>
+      <li>Levanta la denuncia ante el Ministerio Público y guarda la copia.</li>
+    </ol></div>
+  </details>
+
+  <details>
+    <summary><span class="e">🔧</span>Se descompuso o se ponchó una llanta<span class="f">▾</span></summary>
+    <div class="c"><ol>
+      <li>Orilla, intermitentes y triángulos (pasos 1 y 3).</li>
+      <li>Pide <b>grúa o asistencia vial</b> a la aseguradora (normalmente está incluida).</li>
+      <li>En carretera federal también puedes llamar a <a href="tel:078"><b>Ángeles Verdes 078</b></a> o a la <a href="tel:088"><b>Guardia Nacional 088</b></a>.</li>
+      <li>Si cambias la llanta tú mismo, hazlo lejos del tráfico y con el freno de mano puesto.</li>
+      <li>Avisa a DOZZER si vas a llegar tarde o si el vehículo se queda en un taller.</li>
+    </ol></div>
+  </details>
+
+  <details>
+    <summary><span class="e">🧰</span>Qué debe traer siempre el vehículo<span class="f">▾</span></summary>
+    <div class="c"><ul>
+      <li>Póliza de seguro vigente y tarjeta de circulación.</li>
+      <li>Tu licencia de manejo vigente.</li>
+      <li>Triángulos de seguridad y chaleco reflejante.</li>
+      <li>Extintor, llanta de refacción, gato y llave de cruz.</li>
+      <li>Botiquín básico y linterna.</li>
+    </ul>
+    <div class="nota">Si falta algo, repórtalo a Recursos Materiales antes de salir.</div></div>
+  </details>
+
+  <footer>DOZZER · Guía de emergencia vehicular. Esta página funciona sin señal si ya abriste la app antes.</footer>
+</main>
+
+<script>
+(function () {
+  var C = window.CONTACTOS || {};
+  var cont = document.getElementById('llamar');
+  function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]; }); }
+  function boton(clase, ic, titulo, sub, tel) {
+    var limpio = String(tel || '').replace(/[^\d+]/g, '');
+    if (limpio) return '<a class="tel ' + clase + '" href="tel:' + limpio + '"><span class="ic">' + ic + '</span><span><strong>' + esc(titulo) + '</strong><small>' + esc(sub || tel) + '</small></span></a>';
+    return '<div class="tel ' + clase + ' pend"><span class="ic">' + ic + '</span><span><strong>' + esc(titulo) + '</strong><small>Número pendiente de registrar</small></span></div>';
+  }
+  var s = C.aseguradora || {}, d = C.dozzer || {};
+  var html = boton('seg', '🛡', s.nombre || 'Aseguradora', s.telefono ? 'Reportar siniestro · ' + s.telefono : '', s.telefono)
+           + boton('doz', 'DZ', d.nombre || 'DOZZER', d.persona ? d.persona + (d.telefono ? ' · ' + d.telefono : '') : '', d.telefono);
+  if (s.poliza) html += '<div class="poliza">Póliza: <b>' + esc(s.poliza) + '</b> · tenla a la mano al llamar.</div>';
+  html += '<div class="extra"><a class="mini" href="tel:078"><b>078</b> Ángeles Verdes</a><a class="mini" href="tel:088"><b>088</b> Guardia Nacional</a></div>';
+  cont.insertAdjacentHTML('beforeend', html);
+
+  // Lista de fotos: se recuerda en este dispositivo.
+  var LLAVE = 'dozzer_emergencia_fotos';
+  var cajas = Array.prototype.slice.call(document.querySelectorAll('#fotos input'));
+  var cuenta = document.getElementById('fotos-cuenta');
+  var guardado = [];
+  try { guardado = JSON.parse(localStorage.getItem(LLAVE) || '[]'); } catch (e) {}
+  function pintar() {
+    var n = cajas.filter(function (c) { return c.checked; }).length;
+    cuenta.textContent = n + ' de ' + cajas.length + (n === cajas.length ? ' · ¡listo!' : '');
+  }
+  cajas.forEach(function (c, i) {
+    c.checked = !!guardado[i];
+    c.addEventListener('change', function () {
+      try { localStorage.setItem(LLAVE, JSON.stringify(cajas.map(function (x) { return x.checked; }))); } catch (e) {}
+      pintar();
+    });
+  });
+  document.getElementById('fotos-limpiar').addEventListener('click', function () {
+    cajas.forEach(function (c) { c.checked = false; });
+    try { localStorage.removeItem(LLAVE); } catch (e) {}
+    pintar();
+  });
+  pintar();
+})();
+</script>
+</body>
+</html>

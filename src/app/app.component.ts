@@ -2178,6 +2178,23 @@ export class VehiculosComponent {
         <footer class="bv-pie">DOZZER INVENTORY CONTROL SYSTEM · © {{ anioActual }}</footer>
       </div>
 
+      <!-- EMERGENCIA VEHICULAR: botón flotante siempre visible -->
+      <button class="sos-fab" [class.sos-arriba]="logged && avisoApp" (click)="emergenciaAbierta=true"
+              title="¿Tuviste un percance con el vehículo? Abre la guía de emergencia" aria-label="Guía de emergencia vehicular">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17.5v.01"/></svg>
+        <span>SOS</span>
+      </button>
+      <div class="manual-backdrop" *ngIf="emergenciaAbierta" (click)="emergenciaAbierta=false">
+        <div class="manual-card sos-card" (click)="$event.stopPropagation()">
+          <div class="manual-head sos-head">
+            <strong>🚨 Emergencia vehicular</strong>
+            <a href="emergencia.html" target="_blank" rel="noopener">Abrir aparte ↗</a>
+            <button class="close-button" (click)="emergenciaAbierta=false">×</button>
+          </div>
+          <iframe src="emergencia.html" title="Guía de emergencia vehicular"></iframe>
+        </div>
+      </div>
+
       <!-- MANUAL DE USUARIO -->
       <div class="manual-backdrop" *ngIf="manualAbierto" (click)="manualAbierto=false">
         <div class="manual-card" (click)="$event.stopPropagation()">
@@ -6877,6 +6894,17 @@ export class VehiculosComponent {
     .manual-head strong{font-size:15px;color:#14243a}
     .manual-head a{margin-left:auto;font-size:13px;font-weight:700;color:#2d5d93;text-decoration:none}
     .manual-card iframe{flex:1;width:100%;border:0}
+    .sos-fab{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));z-index:140;display:flex;align-items:center;gap:7px;height:52px;padding:0 18px 0 15px;border:0;border-radius:999px;background:linear-gradient(135deg,#c62828,#e53935);color:#fff;font:800 15px/1 Inter,system-ui,sans-serif;letter-spacing:.6px;cursor:pointer;box-shadow:0 10px 26px #c6282855,0 0 0 3px #fff;animation:sosLatido 2.6s ease-in-out 3;transition:bottom .25s,transform .15s}
+    .sos-fab svg{width:22px;height:22px}
+    .sos-fab:hover{transform:scale(1.05)}
+    .sos-fab:active{transform:scale(.96)}
+    .sos-fab.sos-arriba{bottom:calc(120px + env(safe-area-inset-bottom))}
+    @keyframes sosLatido{0%,100%{box-shadow:0 10px 26px #c6282855,0 0 0 3px #fff}50%{box-shadow:0 10px 26px #c6282855,0 0 0 3px #fff,0 0 0 12px #e5393530}}
+    .sos-head{background:#c62828;border-bottom:0}
+    .sos-head strong,.sos-head a{color:#fff}
+    .sos-head .close-button{color:#fff}
+    @media(max-width:600px){.sos-fab{height:48px;padding:0 14px 0 12px;font-size:14px}}
+    @media print{.sos-fab{display:none}}
     .login-lento{position:fixed;inset:0;z-index:600;display:grid;place-items:center;background:#f6f9fd;animation:fadeIn .3s ease both;padding:24px}
     .ll-caja{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;max-width:320px}
     .ll-caja b{font-size:20px;color:#14243a;letter-spacing:-.2px;margin-top:10px}
@@ -8158,6 +8186,7 @@ export class AppComponent {
   menuMasInventario = false;
   menuUsuario = false;
   manualAbierto = false;
+  emergenciaAbierta = false;
   ajustesAbierto = false;
   formMas = false;
   bienAbierto: any = null;
@@ -8430,6 +8459,8 @@ export class AppComponent {
     window.addEventListener('appinstalled', () => this.instalarPrompt = null);
     if ('serviceWorker' in navigator && window.isSecureContext) {
       this.swRegistro = navigator.serviceWorker.register('sw-dozzer.js').catch(() => null);
+      // La guía de emergencia vehicular se descarga de una vez para que abra aunque no haya señal
+      navigator.serviceWorker.ready.then(() => fetch('emergencia.html', { cache: 'no-cache' })).catch(() => {});
       // Con la app abierta, tocar un aviso la lleva a la pantalla que corresponde
       navigator.serviceWorker.addEventListener('message', (ev: any) => {
         // Llegó un aviso mientras DOZZER está abierto: se revisa al momento
