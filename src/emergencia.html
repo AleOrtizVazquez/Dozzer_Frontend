@@ -67,15 +67,6 @@
   .paso.azu .ilus{background:#eaf2fc}.paso.azu .num{background:#1e5aa8}
   .paso.ver .ilus{background:#e9f6ef}.paso.ver .num{background:var(--verde)}
 
-  /* Checklist de fotos */
-  .fotos{background:#fff;border:1px solid var(--linea);border-radius:18px;padding:6px 6px}
-  .fotos label{display:flex;align-items:center;gap:12px;padding:10px;border-radius:12px;font-size:15px;cursor:pointer}
-  .fotos label+label{border-top:1px solid #f0f2f5}
-  .fotos input{width:22px;height:22px;accent-color:var(--verde);flex-shrink:0}
-  .fotos input:checked+span{text-decoration:line-through;color:#8b97a6}
-  .fotos .av{display:flex;justify-content:space-between;align-items:center;padding:8px 10px 4px;font-size:13px;color:var(--gris)}
-  .fotos .av button{border:0;background:none;color:#1e5aa8;font-weight:700;font-size:13px;cursor:pointer}
-
   /* Casos especiales */
   details{background:#fff;border:1px solid var(--linea);border-radius:16px;margin-bottom:10px;overflow:hidden}
   summary{list-style:none;cursor:pointer;padding:15px 16px;display:flex;align-items:center;gap:12px;font-weight:800;font-size:16px;color:var(--navy)}
@@ -97,7 +88,7 @@
     .paso h3{font-size:16px}
     details .c{padding-left:16px}
   }
-  @media print{.tel,.fotos .av button{display:none}}
+  @media print{.tel{display:none}}
 </style>
 </head>
 <body>
@@ -216,7 +207,7 @@
     <div>
       <h3>Toma fotos y datos</h3>
       <ul>
-        <li>Fotos de todo antes de que se muevan los vehículos (usa la lista de abajo).</li>
+        <li>Fotos de todo antes de que se muevan los vehículos: el lugar, los daños y las placas.</li>
         <li>Del otro conductor: nombre, teléfono, licencia, placas, aseguradora y póliza.</li>
         <li>Si hay testigos, pide su nombre y teléfono.</li>
       </ul>
@@ -238,18 +229,6 @@
         <li>Espera al ajustador. Lee todo antes de firmar y <b>pide copia</b> de lo que firmes.</li>
       </ul>
     </div>
-  </div>
-
-  <h2>Fotos que debes tomar</h2>
-  <div class="fotos" id="fotos">
-    <label><input type="checkbox"><span>Vista general del lugar (de lejos, con calles o señales)</span></label>
-    <label><input type="checkbox"><span>Los 4 lados de tu vehículo</span></label>
-    <label><input type="checkbox"><span>Acercamiento a cada daño</span></label>
-    <label><input type="checkbox"><span>Placas de todos los vehículos involucrados</span></label>
-    <label><input type="checkbox"><span>Posición final de los vehículos</span></label>
-    <label><input type="checkbox"><span>Licencia y póliza del otro conductor</span></label>
-    <label><input type="checkbox"><span>Marcas en el piso, piezas sueltas, semáforos o baches</span></label>
-    <div class="av"><span id="fotos-cuenta">0 de 7</span><button type="button" id="fotos-limpiar">Reiniciar lista</button></div>
   </div>
 
   <h2>Otros casos</h2>
@@ -318,30 +297,6 @@
   if (s.poliza) html += '<div class="poliza">Póliza: <b>' + esc(s.poliza) + '</b> · tenla a la mano al llamar.</div>';
   html += '<div class="extra"><a class="mini" href="tel:078"><b>078</b> Ángeles Verdes</a><a class="mini" href="tel:088"><b>088</b> Guardia Nacional</a></div>';
   cont.insertAdjacentHTML('beforeend', html);
-
-  // Lista de fotos: se recuerda en este dispositivo.
-  var LLAVE = 'dozzer_emergencia_fotos';
-  var cajas = Array.prototype.slice.call(document.querySelectorAll('#fotos input'));
-  var cuenta = document.getElementById('fotos-cuenta');
-  var guardado = [];
-  try { guardado = JSON.parse(localStorage.getItem(LLAVE) || '[]'); } catch (e) {}
-  function pintar() {
-    var n = cajas.filter(function (c) { return c.checked; }).length;
-    cuenta.textContent = n + ' de ' + cajas.length + (n === cajas.length ? ' · ¡listo!' : '');
-  }
-  cajas.forEach(function (c, i) {
-    c.checked = !!guardado[i];
-    c.addEventListener('change', function () {
-      try { localStorage.setItem(LLAVE, JSON.stringify(cajas.map(function (x) { return x.checked; }))); } catch (e) {}
-      pintar();
-    });
-  });
-  document.getElementById('fotos-limpiar').addEventListener('click', function () {
-    cajas.forEach(function (c) { c.checked = false; });
-    try { localStorage.removeItem(LLAVE); } catch (e) {}
-    pintar();
-  });
-  pintar();
 })();
 </script>
 </body>
