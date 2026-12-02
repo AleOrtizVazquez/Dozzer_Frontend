@@ -13571,6 +13571,8 @@ export class AppComponent {
     this.http.get<any>(this.api + '/vehiculos/qr/' + encodeURIComponent(c)).subscribe({
       next: r => {
         this.vhCerrarEscaner();
+        // Las hojas de vehículos solo se ven dentro de esa pantalla (el QR puede abrir la app en Bienes)
+        if (this.section !== 'vehiculos') this.irVeh((this.vhPerfil?.vehiculos || []).length || !this.esAdminFlotaUi ? 'mio' : 'inicio');
         if (r.es_mio) { this.psAbrir(r.id_vehiculo, r.qr); return; }
         // Es su vehículo y alguien lo traía prestado: lo recupera directo
         if (r.es_titular) {
