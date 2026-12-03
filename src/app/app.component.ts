@@ -927,6 +927,22 @@ export class ElegirComponent {
                 </ng-container>
               </div>
 
+              <ng-container *ngIf="admin && F.limpiezas?.length">
+                <button class="vx-papeles-btn" (click)="F._limp = !F._limp"><span class="vx-limp-ult">{{ app.vhLimpiezaDe(F.limpiezas[0].calificacion).e }}</span>Limpieza del interior<small class="vx-limp-res">{{ app.vhLimpiezaDe(F.limpiezas[0].calificacion).n }}</small><ico class="vx-flecha" [class.abierta]="F._limp" n="chev"></ico></button>
+                <div class="vx-hist vx-limp-hist" *ngIf="F._limp">
+                  <div *ngFor="let l of F.limpiezas">
+                    <span class="vx-limp-cara" [ngClass]="'l-' + app.vhLimpiezaDe(l.calificacion).c">{{ app.vhLimpiezaDe(l.calificacion).e }}</span>
+                    <div>
+                      <small>{{ app.fechaCorta(l.fecha) }} · {{ app.textoMomentoLimpieza(l.momento) }}</small>
+                      <span><b>{{ app.vhLimpiezaDe(l.calificacion).n }}</b> · {{ (l.momento==='RECIBE' ? (l.responsable_nombre ? 'lo traía ' + (l.responsable_nombre | titlecase) : 'lo recibió ' + (l.quien | titlecase)) : (l.quien | titlecase)) }}</span>
+                      <em *ngIf="l.momento==='RECIBE'">Calificó {{ l.quien | titlecase }}</em>
+                    </div>
+                    <a *ngIf="l.foto_mini" [href]="l.foto_url" target="_blank" rel="noopener" class="vx-limp-mini"><img [src]="l.foto_mini" alt="Evidencia"></a>
+                  </div>
+                  <p class="vx-nota-chica">Se guardan las fotos de las últimas 3 veces que salió sucio, para no llenar el espacio.</p>
+                </div>
+              </ng-container>
+
               <ng-container *ngIf="admin && F.asignaciones?.length">
                 <button class="vx-papeles-btn" (click)="F._asig = !F._asig"><ico n="key"></ico>Préstamos y cambios de responsable<ico class="vx-flecha" [class.abierta]="F._asig" n="chev"></ico></button>
                 <div class="vx-hist" *ngIf="F._asig">
@@ -1083,6 +1099,17 @@ export class ElegirComponent {
                       </div>
                       <label class="vx-campo" *ngIf="H.duracion==='DIAS'"><span>Lo entrego el</span><input type="date" [(ngModel)]="H.hasta" [min]="app.fechaMasDias(0)" [max]="app.fechaMasDias(30)"></label>
                       <label class="vx-campo"><span>¿Para qué lo usas? (opcional)</span><input [(ngModel)]="H.motivo" maxlength="300" placeholder="Ej. visita a obra en Querétaro"></label>
+                  <div class="vx-limp" [class.ps-limp]="false">
+                    <span class="vx-limp-tit">¿Cómo te entregaron el interior?</span>
+                    <div class="vx-caritas">
+                      <button *ngFor="let o of app.vhLimpiezas" [class.on]="H.limpieza===o.k" [ngClass]="'l-' + o.c" (click)="H.limpieza=o.k; H.error=''"><span>{{ o.e }}</span><small>{{ o.n }}</small></button>
+                    </div>
+                    <label class="ax-foto vx-limp-foto" *ngIf="app.vhEsSucio(H.limpieza)">
+                      <img *ngIf="H.fotoLimpUrl" [src]="H.fotoLimpUrl" alt="">
+                      <span *ngIf="!H.fotoLimpUrl" class="ax-foto-vacia"><ico n="camera"></ico><b>Foto del interior</b><small>Es la evidencia de cómo estaba</small></span>
+                      <input type="file" accept="image/*" capture="environment" hidden (change)="app.vhFotoLimpieza($event, H)">
+                    </label>
+                  </div>
                       <p class="vx-nota-chica" *ngIf="H.duracion==='PERMANENTE'">Le llega un aviso al administrador de la flota para que lo confirme. Mientras tanto sí puedes hacer el Pit Stop.</p>
                       <p class="vx-nota-chica" *ngIf="H.duracion!=='PERMANENTE'">Al terminar el plazo regresa solo a {{ (H.v.asignacion?.nombre_anterior || H.v.responsable_nombre || 'su responsable') | titlecase }}. Si lo entregas antes, toca "Entregar" en Mi vehículo.</p>
                     </ng-container>
@@ -1090,6 +1117,17 @@ export class ElegirComponent {
 
                   <ng-container *ngIf="H.tipo==='devolver'">
                     <label class="vx-campo"><span>Kilometraje al entregar (opcional)</span><input type="number" inputmode="numeric" [(ngModel)]="H.km" [placeholder]="H.kmAntes ? 'Último: ' + (H.kmAntes | number) : 'Ej. 48312'"></label>
+                  <div class="vx-limp" [class.ps-limp]="false">
+                    <span class="vx-limp-tit">{{ H.admin ? '¿Cómo lo regresaron por dentro? (opcional)' : '¿Cómo dejas el interior?' }}</span>
+                    <div class="vx-caritas">
+                      <button *ngFor="let o of app.vhLimpiezas" [class.on]="H.limpieza===o.k" [ngClass]="'l-' + o.c" (click)="H.limpieza=o.k; H.error=''"><span>{{ o.e }}</span><small>{{ o.n }}</small></button>
+                    </div>
+                    <label class="ax-foto vx-limp-foto" *ngIf="app.vhEsSucio(H.limpieza)">
+                      <img *ngIf="H.fotoLimpUrl" [src]="H.fotoLimpUrl" alt="">
+                      <span *ngIf="!H.fotoLimpUrl" class="ax-foto-vacia"><ico n="camera"></ico><b>Foto del interior</b><small>Es la evidencia de cómo estaba</small></span>
+                      <input type="file" accept="image/*" capture="environment" hidden (change)="app.vhFotoLimpieza($event, H)">
+                    </label>
+                  </div>
                   </ng-container>
 
                   <ng-container *ngIf="H.tipo==='responsable'">
@@ -1395,6 +1433,17 @@ export class ElegirComponent {
                   </label>
                   <input class="ax-input" [(ngModel)]="P.golpe.nota" placeholder="¿Dónde? Ej. puerta trasera derecha" maxlength="120">
                 </ng-container>
+                <div class="vx-limp" [class.ps-limp]="true">
+                    <span class="vx-limp-tit">¿Cómo está la limpieza por dentro?</span>
+                    <div class="vx-caritas">
+                      <button *ngFor="let o of app.vhLimpiezas" [class.on]="P.limpieza===o.k" [ngClass]="'l-' + o.c" (click)="P.limpieza=o.k; P.error=''"><span>{{ o.e }}</span><small>{{ o.n }}</small></button>
+                    </div>
+                    <label class="ax-foto vx-limp-foto" *ngIf="app.vhEsSucio(P.limpieza)">
+                      <img *ngIf="P.fotoLimpUrl" [src]="P.fotoLimpUrl" alt="">
+                      <span *ngIf="!P.fotoLimpUrl" class="ax-foto-vacia"><ico n="camera"></ico><b>Foto del interior</b><small>Es la evidencia de cómo estaba</small></span>
+                      <input type="file" accept="image/*" capture="environment" hidden (change)="app.vhFotoLimpieza($event, P)">
+                    </label>
+                  </div>
               </div>
 
               <!-- 3. Niveles -->
@@ -1975,6 +2024,35 @@ export class ElegirComponent {
       .ve-flotante>span{display:none}
     }
 
+    /* ===== LIMPIEZA DEL INTERIOR (caritas) ===== */
+    .vx-limp{margin-top:14px}
+    .vx-limp-tit{display:block;font-size:14px;font-weight:800;color:#25364c;margin:0 0 8px}
+    .vx-caritas{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+    .vx-caritas button{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid transparent;background:#f3f6fa;border-radius:16px;padding:10px 4px 8px;font-family:inherit;cursor:pointer;transition:transform .12s,background .15s,border-color .15s}
+    .vx-caritas button span{font-size:30px;line-height:1;filter:grayscale(.6);opacity:.75;transition:filter .15s,opacity .15s,transform .15s}
+    .vx-caritas button small{font-size:12px;font-weight:800;color:#53657c;white-space:nowrap}
+    .vx-caritas button:active{transform:scale(.95)}
+    .vx-caritas button.on span{filter:none;opacity:1;transform:scale(1.18)}
+    .vx-caritas button.on.l-verde{background:#e6f6ee;border-color:#2bb673}.vx-caritas button.on.l-verde small{color:#1d8a55}
+    .vx-caritas button.on.l-ambar{background:#fdf0dc;border-color:#f2a33a}.vx-caritas button.on.l-ambar small{color:#a8650f}
+    .vx-caritas button.on.l-rojo{background:#fdecec;border-color:#e0555c}.vx-caritas button.on.l-rojo small{color:#b23a40}
+    .vx-limp-foto{margin-top:10px;border-radius:16px;max-height:26vh;animation:fadeUp .2s ease backwards}
+    .vx-limp-foto .ax-foto-vacia small{font-size:12px;color:#6b7a8d}
+    .ps-limp{margin-top:16px}
+    .ps-limp .vx-limp-tit{color:#fff;font-size:15px}
+    .ps-limp .vx-caritas button{background:#ffffff12}
+    .ps-limp .vx-caritas button small{color:#b9c6d7}
+    .ps-limp .vx-caritas button.on.l-verde{background:#2bb67333}.ps-limp .vx-caritas button.on.l-verde small{color:#8ee0b6}
+    .ps-limp .vx-caritas button.on.l-ambar{background:#f2a33a33}.ps-limp .vx-caritas button.on.l-ambar small{color:#ffd08a}
+    .ps-limp .vx-caritas button.on.l-rojo{background:#e0555c33}.ps-limp .vx-caritas button.on.l-rojo small{color:#ffb0b4}
+    .vx-limp-ult{font-size:20px;line-height:1}
+    .vx-limp-res{margin-left:auto;font-size:13px;color:#7b889a;font-weight:700}
+    .vx-limp-hist>div{flex-direction:row;align-items:center;gap:12px}
+    .vx-limp-hist>div>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+    .vx-limp-cara{width:38px;height:38px;flex-shrink:0;border-radius:12px;display:grid;place-items:center;font-size:21px;background:#f3f6fa}
+    .vx-limp-cara.l-verde{background:#e6f6ee}.vx-limp-cara.l-ambar{background:#fdf0dc}.vx-limp-cara.l-rojo{background:#fdecec}
+    .vx-limp-mini{flex-shrink:0;width:52px;height:52px;border-radius:12px;overflow:hidden;box-shadow:0 1px 4px #17263d26}
+    .vx-limp-mini img{width:100%;height:100%;object-fit:cover;display:block}
     /* ===== PIT STOP ===== */
     .ps{position:fixed;inset:0;z-index:300;background:radial-gradient(900px 600px at 50% -10%,#24406a 0%,#14243a 55%,#0d1828 100%);color:#fff;display:flex;flex-direction:column;overflow-y:auto;animation:fadeIn .2s ease both;
       padding:max(12px,env(safe-area-inset-top)) 18px max(18px,env(safe-area-inset-bottom))}
@@ -13000,7 +13078,15 @@ export class AppComponent {
       mensaje = H.modo === 'listo' ? 'Listo, quedó registrado' : 'Servicio registrado';
     } else if (H.tipo === 'tomar') {
       if (H.duracion === 'DIAS' && !H.hasta) { H.error = 'Elige el día en que lo entregas.'; return; }
+      if (!H.limpieza) { H.error = 'Toca cómo te entregaron el interior.'; return; }
+      if (this.vhEsSucio(H.limpieza) && !H.fotoLimp) { H.error = 'Toma una foto del interior como evidencia.'; return; }
       H.guardando = true;
+      // Primero cómo lo recibió (aún aparece quien lo traía), luego se lo lleva
+      if (!H.limpiezaOk) {
+        this.vhEnviarLimpieza(H.idVehiculo, 'RECIBE', H).then(() => { H.limpiezaOk = true; H.guardando = false; this.vhGuardarHoja(); },
+          e => { H.guardando = false; H.error = this.mensajeError(e, 'No se pudo guardar la limpieza.'); });
+        return;
+      }
       this.http.post<any>(base + '/tomar', { qr: H.v.qr, duracion: H.duracion, hasta: H.hasta, motivo: H.motivo }).subscribe({
         next: r => {
           this.vhHoja = null;
@@ -13012,6 +13098,14 @@ export class AppComponent {
       });
       return;
     } else if (H.tipo === 'devolver') {
+      if (!H.admin && !H.limpieza) { H.error = 'Toca cómo dejas el interior.'; return; }
+      if (this.vhEsSucio(H.limpieza) && !H.fotoLimp) { H.error = 'Toma una foto del interior como evidencia.'; return; }
+      if (H.limpieza && !H.limpiezaOk) {
+        H.guardando = true;
+        this.vhEnviarLimpieza(H.idVehiculo, 'ENTREGA', H).then(() => { H.limpiezaOk = true; H.guardando = false; this.vhGuardarHoja(); },
+          e => { H.guardando = false; H.error = this.mensajeError(e, 'No se pudo guardar la limpieza.'); });
+        return;
+      }
       req = this.http.post(base + '/devolver', { km: H.km || null }); mensaje = H.admin ? 'Préstamo terminado' : 'Entregado. ¡Gracias!';
     } else if (H.tipo === 'responsable') {
       if (H.modo === 'definitivo') { this.vhHoja = null; this.vhResponsableDefinitivo(H.F, H.idPersona); return; }
@@ -13232,6 +13326,41 @@ export class AppComponent {
     { k: 'LLANTAS', n: 'Llantas', i: '⭕' }, { k: 'HOJALATERIA', n: 'Hojalatería y pintura', i: '🎨' }, { k: 'LIMPIEZA', n: 'Limpieza', i: '🧽' },
     { k: 'SINIESTRO', n: 'Siniestro', i: '⚠️' }, { k: 'OTRO', n: 'Otro', i: '📝' }
   ];
+  readonly vhLimpiezas = [
+    { k: 'IMPECABLE', n: 'Impecable', e: '😍', c: 'verde' },
+    { k: 'LIMPIO', n: 'Limpio', e: '🙂', c: 'verde' },
+    { k: 'SUCIO', n: 'Sucio', e: '😐', c: 'ambar' },
+    { k: 'MUY_SUCIO', n: 'Muy sucio', e: '🤢', c: 'rojo' }
+  ];
+
+  vhEsSucio(l: any): boolean { return l === 'SUCIO' || l === 'MUY_SUCIO'; }
+
+  vhLimpiezaDe(k: any): any { return this.vhLimpiezas.find(x => x.k === k) || { n: k, e: '•', c: 'gris' }; }
+
+  textoMomentoLimpieza(m: any): string { return m === 'ENTREGA' ? 'Al entregar' : m === 'RECIBE' ? 'Al recibirlo' : 'Pit Stop'; }
+
+  // Foto de evidencia: pequeña (1024 px, calidad media) para cuidar el espacio
+  async vhFotoLimpieza(ev: Event, obj: any): Promise<void> {
+    const input = ev.target as HTMLInputElement;
+    const archivo = input.files?.[0];
+    input.value = '';
+    if (!archivo || !obj) return;
+    try {
+      obj.fotoLimp = await this.comprimirFoto(archivo, 1024, 0.6);
+      if (obj.fotoLimpUrl) URL.revokeObjectURL(obj.fotoLimpUrl);
+      obj.fotoLimpUrl = URL.createObjectURL(obj.fotoLimp); obj.error = '';
+    } catch { obj.error = 'No se pudo usar la foto.'; }
+  }
+
+  private vhEnviarLimpieza(id: any, momento: 'ENTREGA' | 'RECIBE', H: any): Promise<void> {
+    const fd = new FormData();
+    fd.append('momento', momento);
+    fd.append('calificacion', H.limpieza);
+    if (H.v?.qr) fd.append('qr', H.v.qr);
+    if (H.fotoLimp && this.vhEsSucio(H.limpieza)) fd.append('foto', H.fotoLimp, 'limpieza.jpg');
+    return firstValueFrom(this.http.post<any>(this.api + '/vehiculos/' + id + '/limpieza', fd)).then(() => undefined);
+  }
+
   readonly vhDuraciones = [
     { k: 'HOY', n: 'Solo hoy', s: 'Regresa solo a las 23:59', i: '☀️' },
     { k: 'DIAS', n: 'Unos días', s: 'Hasta 30 días', i: '📅' },
@@ -13960,7 +14089,7 @@ export class AppComponent {
     this.ps = { id, qr: qr || null, v: null, paso: 1, km: '', error: '', enviando: false, resultado: null, anim: false, inicio: Date.now(),
                 llantas: { di: 'ok', dd: 'ok', ti: 'ok', td: 'ok' }, luces: { fi: 'ok', fd: 'ok', ti: 'ok', td: 'ok' },
                 niveles: { aceite: 70, anticongelante: 70, frenos: 70, direccion: 70, limpia: 70 }, aspecto: { aceite: 'normal', anticongelante: 'normal', frenos: 'normal' },
-                fuga: { hay: false, color: '' }, testigos: [], motorParpadea: false, golpe: { hay: false, nota: '' }, foto: null, fotoUrl: '' };
+                fuga: { hay: false, color: '' }, testigos: [], motorParpadea: false, golpe: { hay: false, nota: '' }, foto: null, fotoUrl: '', limpieza: '', fotoLimp: null, fotoLimpUrl: '' };
     this.psInfo = null;
     const P = this.ps;
     this.http.get<any>(this.api + '/vehiculos/' + id + '/pitstop' + (qr ? '?qr=' + encodeURIComponent(qr) : '')).subscribe({
@@ -14027,6 +14156,8 @@ export class AppComponent {
       }
     }
     if (P.paso === 2 && P.golpe.hay && !P.foto) { P.error = 'Toma una foto del golpe.'; return; }
+    if (P.paso === 2 && !P.limpieza) { P.error = 'Califica la limpieza del interior.'; return; }
+    if (P.paso === 2 && this.vhEsSucio(P.limpieza) && !P.fotoLimp) { P.error = 'Toma una foto del interior.'; return; }
     if (P.paso === 3 && P.fuga.hay && !P.fuga.color) { P.error = 'Elige el color de la mancha.'; return; }
     P.paso = Math.min(5, P.paso + 1);
   }
@@ -14168,6 +14299,7 @@ export class AppComponent {
       l.push({ t: 'Testigo: ' + (t?.nombre || k) + (parp ? ' (parpadeando)' : ''), grave: graves.includes(k) || parp });
     }
     if (P.golpe.hay) l.push({ t: 'Golpe' + (P.golpe.nota ? ': ' + P.golpe.nota : ''), grave: false });
+    if (P.limpieza === 'MUY_SUCIO') l.push({ t: 'Interior muy sucio: mandar a limpieza', grave: false });
     return l.sort((a, b) => +b.grave - +a.grave);
   }
 
@@ -14179,10 +14311,11 @@ export class AppComponent {
       km: +P.km,
       segundos: Math.round((Date.now() - P.inicio) / 1000),
       datos: JSON.stringify({ llantas: P.llantas, luces: P.luces, niveles: P.niveles, aspecto: P.aspecto, fuga: P.fuga, testigos: P.testigos,
-                              motor_parpadea: P.testigos.includes('motor') && P.motorParpadea, golpe: { hay: P.golpe.hay, nota: P.golpe.nota || '' } })
+                              motor_parpadea: P.testigos.includes('motor') && P.motorParpadea, golpe: { hay: P.golpe.hay, nota: P.golpe.nota || '' },
+                              limpieza: P.limpieza || null })
     };
     if (P.qr) campos.qr = P.qr;
-    const res = await this.enviarOEncolar({ url: '/vehiculos/' + P.id + '/pitstop', campos, foto: P.golpe.hay ? P.foto : undefined, descripcion: 'Pit Stop ' + (P.v?.placas || '') });
+    const res = await this.enviarOEncolar({ url: '/vehiculos/' + P.id + '/pitstop', campos, foto: P.golpe.hay ? P.foto : undefined, foto2: this.vhEsSucio(P.limpieza) ? P.fotoLimp : undefined, descripcion: 'Pit Stop ' + (P.v?.placas || '') });
     P.enviando = false;
     if (!res.ok) { P.error = res.error || 'No se pudo enviar.'; return; }
     P.resultado = res.offline ? { offline: true } : res.r;
@@ -16400,6 +16533,7 @@ export class AppComponent {
       const fd = new FormData();
       Object.entries(op.campos).forEach(([k, v]) => fd.append(k, String(v)));
       if (op.foto) fd.append('foto', op.foto, 'foto.jpg');
+      if (op.foto2) fd.append('fotoLimpieza', op.foto2, 'limpieza.jpg');
       return firstValueFrom(this.http.post<any>(this.api + op.url, fd));
     }
     return firstValueFrom(this.http.post<any>(this.api + op.url, op.body || {}));
