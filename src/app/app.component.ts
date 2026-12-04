@@ -12559,6 +12559,11 @@ export class AppComponent {
     if (f.persona !== f.personaOriginal) body.idUsuarioDirecto = f.persona;
     if (f.etiqueta) body.etiqueta = f.etiqueta;
 
+    // Cómo estaba: si el servidor rechaza el cambio, la pantalla regresa a esto (no se queda como confirmado)
+    const antes: any = {};
+    for (const k of ['id_ubicacion', 'ubicacion', 'id_sede', 'sede', 'estado_fisico', 'fecha_verificacion', 'verificado_por', 'id_usuario_directo',
+                     'usuario_directo', 'estatus_asignacion', 'etiqueta', 'foto_mini', 'foto_url', 'tiene_foto']) antes[k] = b[k];
+
     b.id_ubicacion = a.idUbicacion; b.ubicacion = this.actNombreArea;
     b.id_sede = a.idSede; b.sede = this.actNombreSede;
     b.estado_fisico = f.estado;
@@ -12569,16 +12574,26 @@ export class AppComponent {
     }
     if (f.etiqueta) b.etiqueta = f.etiqueta;
     const desc = ((b.clave || '') + ' ' + (b.articulo || '')).trim();
-    this.actEnviar({ url: '/actualizacion/confirmar', body, descripcion: 'Actualizar ' + desc });
     if (f.foto) {
       b.foto_mini = f.fotoUrl; b.foto_url = f.fotoUrl; b.tiene_foto = true;
     }
     const h = this.actRegistrar(b, movido ? 'movido' : 'ok');
-    if (f.foto) {
-      this.actEnviar({ url: '/bienes/' + b.id_bien + '/foto', campos: {}, foto: f.foto, descripcion: 'Foto de ' + desc })
-        .then(r => { if (r?.foto_mini) { b.foto_mini = r.foto_mini; b.foto_url = r.foto_url; h.foto = r.foto_mini; this.actGuardarEstado(); } })
-        .catch(() => { /* ya se avisó */ });
-    }
+    this.actEnviar({ url: '/actualizacion/confirmar', body, descripcion: 'Actualizar ' + desc })
+      .then(() => {
+        // La foto se sube solo si el cambio se aceptó (o quedó guardado en el celular para subirse después)
+        if (!f.foto) return;
+        this.actEnviar({ url: '/bienes/' + b.id_bien + '/foto', campos: {}, foto: f.foto, descripcion: 'Foto de ' + desc })
+          .then(rf => { if (rf?.foto_mini) { b.foto_mini = rf.foto_mini; b.foto_url = rf.foto_url; h.foto = rf.foto_mini; this.actGuardarEstado(); } })
+          .catch(() => { /* ya se avisó */ });
+      })
+      .catch(() => {
+        // Rechazado por el servidor (ya se avisó): el bien vuelve a quedar pendiente, como estaba
+        Object.assign(b, antes);
+        a.log = a.log.filter((x: any) => x !== h);
+        if (a.ficha?.b === b) a.ficha = null;
+        a.ver++;
+        this.actGuardarEstado();
+      });
     if (a.ficha === f) a.ficha = null;
     if (avisar) this.notificar('exito', movido ? 'Movido a esta área' : 'Confirmado', desc, 1500);
   }
@@ -12593,10 +12608,17 @@ export class AppComponent {
 
   private actBaja(lista: any[], motivo: string): void {
     const ids = new Set(lista.map(b => b.id_bien));
+    const a = this.act;
     for (const b of lista) {
-      this.actRegistrar(b, 'baja');
+      const h = this.actRegistrar(b, 'baja');
       this.actEnviar({ url: '/actualizacion/baja', body: { idBien: b.id_bien, motivo }, descripcion: 'Baja de ' + ((b.clave || '') + ' ' + (b.articulo || '')).trim() })
-        .catch(() => { /* ya se avisó */ });
+        .catch(() => {
+          // Rechazada por el servidor (ya se avisó): el bien regresa a la lista
+          if (!this.bienes.some(x => x.id_bien === b.id_bien)) this.bienes = [b, ...this.bienes];
+          a.log = a.log.filter((x: any) => x !== h);
+          a.ver++;
+          this.actGuardarEstado();
+        });
     }
     this.bienes = this.bienes.filter(b => !ids.has(b.id_bien));
     this.act.ver++;
@@ -16639,10 +16661,11 @@ export class AppComponent {
   async procesarCola(): Promise<void> {
     if (this.sincronizando || !navigator.onLine || !this.logged) return;
     this.sincronizando = true;
-    let subidos = 0;
+    let subidos = 0, deActualizar = false;
     try {
       for (const op of await this.colaDelUsuario()) {
         if (op.error) continue;
+        if (String(op.url || '').startsWith('/actualizacion/')) deActualizar = true;
         try {
           await this.ejecutarOp(op);
           await this.idbTx('cola', 'readwrite', s => s.delete(op.id));
@@ -16658,6 +16681,9 @@ export class AppComponent {
       this.sincronizando = false;
       await this.contarCola();
     }
+    // Lo de Actualizar que estaba en el celular ya pasó por el servidor: se recarga la lista para que los bienes
+    // nuevos tengan su id y clave reales (si no, quedaban "Se está guardando") y lo rechazado deje de verse como hecho
+    if (deActualizar && this.cola.total === this.cola.errores) this.loadBienes();
     if (subidos) {
       this.notificar('exito', 'Cambios subidos', subidos + (subidos === 1 ? ' cambio guardado sin señal ya está' : ' cambios guardados sin señal ya están') + ' en DOZZER.', 3000);
       if (this.cap) this.cargarEstadoPersonas();
