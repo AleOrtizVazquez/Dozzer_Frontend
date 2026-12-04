@@ -2494,20 +2494,26 @@ export class VehiculosComponent {
                       <button class="rp-chip" *ngFor="let x of D.sedes" [class.on]="app.rf.sede===x.n" (click)="app.rf.sede = app.rf.sede===x.n ? '' : x.n">{{ x.n }} <b>{{ x.total }}</b></button>
                     </div>
                   </ng-container>
+                  <ng-container *ngIf="D.marcas.length > 1">
+                    <div class="rp-fila-tit rf-sep"><ico n="car"></ico> Marca <small class="rf-ayuda">puedes elegir varias</small></div>
+                    <div class="rp-chips">
+                      <button class="rp-chip" [class.on]="!app.rf.marcas.length" (click)="app.rf.marcas = []">Todas</button>
+                      <button class="rp-chip" *ngFor="let x of D.marcas" [class.on]="app.rf.marcas.includes(x.n)" (click)="app.rfMarcaToggle(x.n)">{{ x.n }} <b>{{ x.total }}</b></button>
+                    </div>
+                  </ng-container>
+                  <ng-container *ngIf="D.anios.length > 1">
+                    <div class="rp-fila-tit rf-sep"><ico n="calendar"></ico> Año modelo <small class="rf-ayuda">puedes elegir varios</small></div>
+                    <div class="rp-chips">
+                      <button class="rp-chip" [class.on]="!app.rf.anios.length" (click)="app.rf.anios = []">Todos</button>
+                      <button class="rp-chip" *ngFor="let x of D.anios" [class.on]="app.rf.anios.includes(x.n)" (click)="app.rfAnioToggle(x.n)">{{ x.n }} <b>{{ x.total }}</b></button>
+                    </div>
+                  </ng-container>
                   <div class="rp-selects">
                     <div class="rp-buscar">
                       <span>⌕</span>
                       <input [(ngModel)]="app.rf.q" placeholder="Buscar placas, económico, serie, responsable…">
                       <button *ngIf="app.rf.q" (click)="app.rf.q=''">×</button>
                     </div>
-                    <select class="rp-sel" [(ngModel)]="app.rf.marca">
-                      <option value="">Todas las marcas</option>
-                      <option *ngFor="let x of D.marcas" [value]="x.n">{{ x.n }} ({{ x.total }})</option>
-                    </select>
-                    <select class="rp-sel" [(ngModel)]="app.rf.anio">
-                      <option value="">Todos los años</option>
-                      <option *ngFor="let x of D.anios" [value]="x.n">{{ x.n }} ({{ x.total }})</option>
-                    </select>
                     <select class="rp-sel" [(ngModel)]="app.rf.seguro">
                       <option value="">Cualquier seguro</option>
                       <option value="verde">Seguro vigente</option>
@@ -2627,6 +2633,7 @@ export class VehiculosComponent {
       .rp-pdf-caja{width:100%}
     }
     .rf-sep{margin-top:14px}
+    .rf-ayuda{font-weight:600;color:#8593a6;font-size:12px}
     .rf-sep ico{width:16px;height:16px;display:block}
     .rf-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
     .s-verde.rf-dot{background:#2bb673}.s-ambar.rf-dot{background:#f2a33a}.s-rojo.rf-dot{background:#e0555c}
@@ -18343,7 +18350,7 @@ export class AppComponent {
   // =========================
   // REPORTE DEL PARQUE VEHICULAR
   // =========================
-  rf: any = { sem: '', sede: '', marca: '', anio: '', seguro: '', resp: '', q: '', agrupar: 'sede', generando: false };
+  rf: any = { sem: '', sede: '', marcas: [] as string[], anios: [] as string[], seguro: '', resp: '', q: '', agrupar: 'sede', generando: false };
   private rfMemo: { ref: any; k: string; v: any } | null = null;
   readonly rfIndicadores = [
     { k: 'poliza', n: 'Seguro', c: 'Seg' }, { k: 'verificacion', n: 'Verificación', c: 'Ver' },
@@ -18355,8 +18362,10 @@ export class AppComponent {
 
   rfItem(v: any, k: string): any { return (v?.items || []).find((i: any) => i.clave === k) || { estado: 'gris', texto: 'Sin dato' }; }
   rfUnidad(v: any): string { return [v.marca, v.modelo, v.anio].filter(this.rpHay).map((x: any) => typeof x === 'string' ? this.titulo(x) : x).join(' ') || 'Vehículo'; }
-  get rfHayFiltros(): boolean { const F = this.rf; return !!(F.sem || F.sede || F.marca || F.anio || F.seguro || F.resp || F.q); }
-  rfLimpiar(): void { Object.assign(this.rf, { sem: '', sede: '', marca: '', anio: '', seguro: '', resp: '', q: '' }); }
+  get rfHayFiltros(): boolean { const F = this.rf; return !!(F.sem || F.sede || F.marcas.length || F.anios.length || F.seguro || F.resp || F.q); }
+  rfLimpiar(): void { Object.assign(this.rf, { sem: '', sede: '', marcas: [], anios: [], seguro: '', resp: '', q: '' }); }
+  rfMarcaToggle(n: string): void { const a: string[] = this.rf.marcas; this.rf.marcas = a.includes(n) ? a.filter(x => x !== n) : [...a, n]; }
+  rfAnioToggle(n: string): void { const a: string[] = this.rf.anios; this.rf.anios = a.includes(n) ? a.filter(x => x !== n) : [...a, n]; }
   private rfAnio(v: any): string { return v.anio ? String(v.anio) : 'Sin año'; }
   private rfSede(v: any): string { return v.sede_nombre ? this.titulo(v.sede_nombre) : 'Sin sede'; }
   private rfMarca(v: any): string { return v.marca ? this.titulo(v.marca) : 'Sin marca'; }
@@ -18374,7 +18383,7 @@ export class AppComponent {
 
   get rfDatos(): any {
     const F = this.rf;
-    const k = [F.sem, F.sede, F.marca, F.anio, F.seguro, F.resp, F.q, F.agrupar].join('¦');
+    const k = [F.sem, F.sede, F.marcas.join('|'), F.anios.join('|'), F.seguro, F.resp, F.q, F.agrupar].join('¦');
     if (this.rfMemo && this.rfMemo.ref === this.vhLista && this.rfMemo.k === k) return this.rfMemo.v;
     const todos = this.vhLista || [];
     const q = this.norm(F.q);
@@ -18382,8 +18391,8 @@ export class AppComponent {
     // Todo menos el semáforo (para contar los chips de estado)
     const pre = todos.filter(v =>
       (!F.sede || this.rfSede(v) === F.sede) &&
-      (!F.marca || this.rfMarca(v) === F.marca) &&
-      (!F.anio || this.rfAnio(v) === F.anio) &&
+      (!F.marcas.length || F.marcas.includes(this.rfMarca(v))) &&
+      (!F.anios.length || F.anios.includes(this.rfAnio(v))) &&
       (!F.seguro || this.rfItem(v, 'poliza').estado === F.seguro) &&
       (!F.resp || (F.resp === 'si') === !!v.responsable_nombre) &&
       (!partes.length || (() => {
@@ -18414,8 +18423,11 @@ export class AppComponent {
     const filtros: string[] = [];
     if (F.sem) filtros.push(this.rfSemaforos.find(x => x.k === F.sem)?.n || F.sem);
     if (F.sede) filtros.push('Sede ' + F.sede);
-    if (F.marca) filtros.push(F.marca);
-    if (F.anio) filtros.push(F.anio === 'Sin año' ? 'Sin año' : 'Año ' + F.anio);
+    if (F.marcas.length) filtros.push([...F.marcas].sort((a: string, b: string) => a.localeCompare(b, 'es')).join(', '));
+    if (F.anios.length) {
+      const l = [...F.anios].sort((a: string, b: string) => (b === 'Sin año' ? -1 : Number(b)) - (a === 'Sin año' ? -1 : Number(a)));
+      filtros.push((l.length === 1 ? 'Año ' : 'Años ') + l.join(', '));
+    }
     if (F.seguro) filtros.push(F.seguro === 'verde' ? 'Seguro vigente' : F.seguro === 'ambar' ? 'Seguro por vencer' : 'Seguro vencido o sin póliza');
     if (F.resp) filtros.push(F.resp === 'si' ? 'Con responsable' : 'Sin responsable');
     if (F.q) filtros.push('Búsqueda "' + F.q + '"');
