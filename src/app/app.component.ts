@@ -2417,6 +2417,115 @@ export class VehiculosComponent {
             </ng-container>
           </section>
 
+
+          <!-- REPORTE DEL PARQUE VEHICULAR -->
+          <section class="rp" *ngIf="app.section==='vehiculos' && app.vh==='reporte' && app.esAdminFlotaUi">
+            <div class="rp-head">
+              <div>
+                <h1>Reporte de la flota</h1>
+                <p>Todas las unidades con su seguro, verificación, tenencia y servicio. Filtra y descárgalo en PDF.</p>
+              </div>
+              <button class="rp-btn" [disabled]="app.vhCargando" (click)="app.cargarFlota()">⟳ {{ app.vhCargando ? 'Actualizando…' : 'Actualizar' }}</button>
+            </div>
+            <div class="rp-vacio rp-caja" *ngIf="app.vhCargando && !app.vhLista.length">Cargando la flota…</div>
+            <div class="rp-vacio rp-caja" *ngIf="!app.vhCargando && !app.vhLista.length">Todavía no hay vehículos registrados.</div>
+
+            <ng-container *ngIf="app.vhLista.length">
+              <ng-container *ngIf="app.rfDatos as D">
+                <div class="rp-hero" style="--c:#21a179">
+                  <div class="rp-hero-top">
+                    <span class="rp-hero-ico"><ico n="car"></ico></span>
+                    <div class="rp-hero-tit">
+                      <small>Reporte del</small>
+                      <h2>Parque vehicular</h2>
+                      <span class="rp-hero-filtros">{{ D.filtrosTexto }}</span>
+                    </div>
+                    <button class="rp-pdf" [disabled]="app.rf.generando || !D.lista.length" (click)="app.rfDescargarPdf()">
+                      <ico n="download"></ico><span>{{ app.rf.generando ? 'Generando…' : 'Descargar PDF' }}</span>
+                    </button>
+                  </div>
+                  <div class="rp-stats">
+                    <div><b>{{ D.lista.length | number }}</b><span>unidades</span></div>
+                    <div><b>{{ D.saludProm }}%</b><span>salud promedio</span></div>
+                    <div><b>{{ D.sem.verde }}</b><span>al día</span></div>
+                    <div><b>{{ D.sem.ambar }}</b><span>requieren atención</span></div>
+                    <div><b>{{ D.sem.rojo }}</b><span>urgentes</span></div>
+                  </div>
+                  <div class="rp-barra" *ngIf="D.barra.length">
+                    <span *ngFor="let t of D.barra" [style.flex]="t.total" [style.background]="t.color" [title]="t.n + ': ' + t.total"></span>
+                  </div>
+                  <div class="rp-leyenda" *ngIf="D.barra.length">
+                    <span *ngFor="let t of D.barra"><i [style.background]="t.color"></i>{{ t.n }} <b>{{ t.total }}</b></span>
+                  </div>
+                </div>
+
+                <div class="rp-filtros">
+                  <div class="rp-fila-tit"><ico n="filter"></ico> Estado <button class="rp-link" *ngIf="app.rfHayFiltros" (click)="app.rfLimpiar()">Quitar filtros</button></div>
+                  <div class="rp-chips">
+                    <button class="rp-chip" [class.on]="!app.rf.sem" (click)="app.rf.sem=''">Todas <b>{{ D.totalPre }}</b></button>
+                    <button class="rp-chip" *ngFor="let x of D.semChips" [class.on]="app.rf.sem===x.k" (click)="app.rf.sem = app.rf.sem===x.k ? '' : x.k"><i class="rf-dot" [ngClass]="'s-' + x.k"></i>{{ x.n }} <b>{{ x.total }}</b></button>
+                  </div>
+                  <ng-container *ngIf="D.sedes.length > 1">
+                    <div class="rp-fila-tit rf-sep"><ico n="pin"></ico> Sede</div>
+                    <div class="rp-chips">
+                      <button class="rp-chip" [class.on]="!app.rf.sede" (click)="app.rf.sede=''">Todas</button>
+                      <button class="rp-chip" *ngFor="let x of D.sedes" [class.on]="app.rf.sede===x.n" (click)="app.rf.sede = app.rf.sede===x.n ? '' : x.n">{{ x.n }} <b>{{ x.total }}</b></button>
+                    </div>
+                  </ng-container>
+                  <div class="rp-selects">
+                    <div class="rp-buscar">
+                      <span>⌕</span>
+                      <input [(ngModel)]="app.rf.q" placeholder="Buscar placas, económico, serie, responsable…">
+                      <button *ngIf="app.rf.q" (click)="app.rf.q=''">×</button>
+                    </div>
+                    <select class="rp-sel" [(ngModel)]="app.rf.marca">
+                      <option value="">Todas las marcas</option>
+                      <option *ngFor="let x of D.marcas" [value]="x.n">{{ x.n }} ({{ x.total }})</option>
+                    </select>
+                    <select class="rp-sel" [(ngModel)]="app.rf.seguro">
+                      <option value="">Cualquier seguro</option>
+                      <option value="verde">Seguro vigente</option>
+                      <option value="ambar">Seguro por vencer</option>
+                      <option value="rojo">Vencido o sin póliza</option>
+                    </select>
+                    <select class="rp-sel" [(ngModel)]="app.rf.resp">
+                      <option value="">Con y sin responsable</option>
+                      <option value="si">Con responsable</option>
+                      <option value="no">Sin responsable</option>
+                    </select>
+                    <select class="rp-sel" [(ngModel)]="app.rf.agrupar">
+                      <option value="sede">Agrupar por sede</option>
+                      <option value="marca">Agrupar por marca</option>
+                      <option value="semaforo">Agrupar por estado</option>
+                      <option value="">Sin agrupar</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div class="rp-lista">
+                  <div class="rp-vacio" *ngIf="!D.lista.length">No hay unidades con estos filtros.</div>
+                  <ng-container *ngFor="let g of D.grupos">
+                    <div class="rp-grupo" *ngIf="g.n"><span>{{ g.n }}</span><b>{{ g.items.length }}</b></div>
+                    <div class="rp-item rf-item" *ngFor="let v of g.items">
+                      <span class="rf-placa"><small>{{ v.numero_economico ? 'ECO ' + v.numero_economico : 'PLACAS' }}</small>{{ v.placas || 'S/P' }}</span>
+                      <div class="rp-main">
+                        <strong>{{ app.rfUnidad(v) }}</strong>
+                        <small>{{ [v.color, v.numero_serie ? 'Serie ' + v.numero_serie : ''].filter(app.rpHay).join(' · ') || '—' }}</small>
+                      </div>
+                      <div class="rp-quien">
+                        <span>{{ (v.responsable_nombre || 'Sin responsable') | titlecase }}</span>
+                        <small>{{ (v.sede_nombre || 'Sin sede') | titlecase }}<ng-container *ngIf="v.km_actual"> · {{ v.km_actual | number }} km</ng-container></small>
+                      </div>
+                      <span class="rf-ind">
+                        <i *ngFor="let k of app.rfIndicadores" [ngClass]="'s-' + app.rfItem(v, k.k).estado" [title]="k.n + ': ' + app.rfItem(v, k.k).texto">{{ k.c }}</i>
+                      </span>
+                      <span class="rf-salud" [ngClass]="'s-' + (v.semaforo || 'gris')"><b>{{ v.salud ?? '—' }}</b><small>%</small></span>
+                    </div>
+                  </ng-container>
+                </div>
+              </ng-container>
+            </ng-container>
+          </section>
   `,
   styles: [`
     /* ===== REPORTE POR CATEGORÍA ===== */
@@ -2488,6 +2597,25 @@ export class VehiculosComponent {
       .rp-item{grid-template-columns:40px minmax(0,1fr) auto;gap:10px;padding:10px 12px}
       .rp-quien,.rp-clave{display:none}
       .rp-pdf{width:100%;justify-content:center}
+    }
+    .rf-sep{margin-top:14px}
+    .rf-sep ico{width:16px;height:16px;display:block}
+    .rf-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+    .s-verde.rf-dot{background:#2bb673}.s-ambar.rf-dot{background:#f2a33a}.s-rojo.rf-dot{background:#e0555c}
+    .rf-item{grid-template-columns:86px minmax(0,1.6fr) minmax(0,1.4fr) auto 58px}
+    .rf-placa{display:flex;flex-direction:column;align-items:center;justify-content:center;border:2px solid #17263d;border-radius:9px;padding:3px 4px;font-family:ui-monospace,Consolas,monospace;font-weight:800;font-size:13px;color:#17263d;letter-spacing:.04em;background:#fff;line-height:1.15;white-space:nowrap;overflow:hidden}
+    .rf-placa small{font-size:8.5px;color:#6b7a8d;letter-spacing:.08em;font-weight:800}
+    .rf-ind{display:flex;gap:4px}
+    .rf-ind i{font-style:normal;font-size:10.5px;font-weight:800;border-radius:7px;padding:4px 6px;background:#eef1f5;color:#8593a6}
+    .rf-ind i.s-verde{background:#e6f6ee;color:#1d8a55}
+    .rf-ind i.s-ambar{background:#fdf0dc;color:#a8650f}
+    .rf-ind i.s-rojo{background:#fdecec;color:#b23a40}
+    .rf-salud{display:flex;align-items:baseline;justify-content:center;border-radius:12px;padding:6px 4px;background:#eef1f5;color:#5b6b80}
+    .rf-salud b{font-size:17px}.rf-salud small{font-size:11px;font-weight:800;margin-left:1px}
+    .rf-salud.s-verde{background:#e6f6ee;color:#1d8a55}.rf-salud.s-ambar{background:#fdf0dc;color:#a8650f}.rf-salud.s-rojo{background:#fdecec;color:#b23a40}
+    @media (max-width:760px){
+      .rf-item{grid-template-columns:78px minmax(0,1fr) 50px}
+      .rf-ind{display:none}
     }
     .rp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
     .rp-head h1{margin:0;font-size:26px;color:#17263d}
@@ -2590,6 +2718,9 @@ export class ReportesComponent {
             <button class="nav-item" *ngIf="esAdminFlotaUi" [class.active]="section==='vehiculos' && vh==='etiquetas'" (click)="irVeh('etiquetas')">
               <span class="nav-icon"><ico n="qr"></ico></span><span>Etiquetado QR</span>
               <span class="nav-badge" *ngIf="vhLista.length && vhEtqConteo.listas < vhEtqConteo.total">{{ vhEtqConteo.total - vhEtqConteo.listas }}</span>
+            </button>
+            <button class="nav-item" [style.display]="esAdminFlotaUi ? null : 'none'" [class.active]="section==='vehiculos' && vh==='reporte'" (click)="irVeh('reporte')">
+              <span class="nav-icon"><ico n="chart"></ico></span><span>Reporte de la flota</span>
             </button>
             <button class="nav-item" [class.active]="section==='vehiculos' && vh==='mio'" (click)="irVeh('mio')">
               <span class="nav-icon"><ico n="gauge"></ico></span><span>Mi vehículo</span>
@@ -10137,8 +10268,8 @@ export class AppComponent {
     if (this.section === 'anual' && ui.cl) this.reanudar = ui;
     // Vehículos: vuelve a la misma pantalla (inicio, flota, mi vehículo o podio)
     if (ui.s === 'vehiculos') {
-      const v = ['inicio', 'flota', 'etiquetas', 'mio', 'podio'].includes(ui.vh) ? ui.vh : 'mio';
-      if ((v === 'inicio' || v === 'flota' || v === 'etiquetas') && !this.esAdminFlotaUi) {
+      const v = ['inicio', 'flota', 'etiquetas', 'reporte', 'mio', 'podio'].includes(ui.vh) ? ui.vh : 'mio';
+      if ((v === 'inicio' || v === 'flota' || v === 'etiquetas' || v === 'reporte') && !this.esAdminFlotaUi) {
         // Puede ser administrador de flota solo por su perfil: se decide cuando llegue
         this.section = 'vehiculos'; this.grupoMenu = 'vehiculos'; this.vh = v; this.vhRestaurando = true;
       } else this.irVeh(v);
@@ -13065,7 +13196,7 @@ export class AppComponent {
   // El componente de Vehículos recibe la app completa
   get appRef(): AppComponent { return this; }
   vhPerfil: any = null;
-  vh: 'inicio' | 'flota' | 'etiquetas' | 'mio' | 'podio' = 'inicio';
+  vh: 'inicio' | 'flota' | 'etiquetas' | 'reporte' | 'mio' | 'podio' = 'inicio';
   vhDec: any = null;
   vhLista: any[] = [];
   vhCargando = false;
@@ -13159,7 +13290,7 @@ export class AppComponent {
         if (this.vhPerfil.admin && !this.vhDec) this.cargarDecisiones();
         if (this.vhRestaurando) { this.vhRestaurando = false; if (this.section === 'vehiculos' && this.vhPerfil.admin) this.irVeh(this.vh); }
         if (this.section === 'vehiculos' && this.vh === 'inicio' && !this.vhPerfil.admin) this.vh = this.vhPerfil.vehiculos?.length ? 'mio' : 'podio';
-        if (this.section === 'vehiculos' && (this.vh === 'flota' || this.vh === 'etiquetas') && !this.vhPerfil.admin) this.vh = 'mio';
+        if (this.section === 'vehiculos' && (this.vh === 'flota' || this.vh === 'etiquetas' || this.vh === 'reporte') && !this.vhPerfil.admin) this.vh = 'mio';
       },
       error: () => {
         if (!this.vhPerfil) this.vhPerfil = { admin: this.esAdminFlotaUi, vehiculos: [], yo: null };
@@ -13186,7 +13317,7 @@ export class AppComponent {
     this.vhMenuFlota = false;
     if (!this.vhPerfil || v === 'mio') this.cargarPerfilVeh();
     if (v === 'inicio') { this.cargarDecisiones(); if (!this.vhLista.length) this.cargarFlota(); }
-    if (v === 'flota' || v === 'etiquetas') this.cargarFlota();
+    if (v === 'flota' || v === 'etiquetas' || v === 'reporte') this.cargarFlota();
     if (v === 'etiquetas') this.vhEtqSel.clear();
     if (v === 'podio') this.cargarPodio();
     if (!(this.catalogs.personas || []).length) this.loadCatalog('personas');
@@ -18104,6 +18235,296 @@ export class AppComponent {
     });
 
     // Pie en cada página
+    const paginas = doc.getNumberOfPages();
+    for (let i = 1; i <= paginas; i++) {
+      doc.setPage(i);
+      doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, PIE, R, PIE);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.setTextColor(...GRIS);
+      doc.text('DOZZER Construcción y Asesoría S.A. de C.V. · Documento de uso interno', X, PIE + 4.5);
+      doc.text('Generado en DOZZER el ' + sello, X + W / 2, PIE + 4.5, { align: 'center' });
+      doc.setFont('helvetica', 'bold'); doc.setTextColor(...NAVY);
+      doc.text('Página ' + i + ' de ' + paginas, R, PIE + 4.5, { align: 'right' });
+    }
+    return doc.output('blob');
+  }
+
+  // =========================
+  // REPORTE DEL PARQUE VEHICULAR
+  // =========================
+  rf: any = { sem: '', sede: '', marca: '', seguro: '', resp: '', q: '', agrupar: 'sede', generando: false };
+  private rfMemo: { ref: any; k: string; v: any } | null = null;
+  readonly rfIndicadores = [
+    { k: 'poliza', n: 'Seguro', c: 'Seg' }, { k: 'verificacion', n: 'Verificación', c: 'Ver' },
+    { k: 'tenencia', n: 'Tenencia', c: 'Ten' }, { k: 'servicio', n: 'Servicio', c: 'Serv' }, { k: 'reporte', n: 'Pit Stop', c: 'Pit' }
+  ];
+  private readonly rfSemaforos = [
+    { k: 'rojo', n: 'Urgentes', color: '#e0555c' }, { k: 'ambar', n: 'Requieren atención', color: '#f2a33a' }, { k: 'verde', n: 'Al día', color: '#2bb673' }
+  ];
+
+  rfItem(v: any, k: string): any { return (v?.items || []).find((i: any) => i.clave === k) || { estado: 'gris', texto: 'Sin dato' }; }
+  rfUnidad(v: any): string { return [v.marca, v.modelo, v.anio].filter(this.rpHay).map((x: any) => typeof x === 'string' ? this.titulo(x) : x).join(' ') || 'Vehículo'; }
+  get rfHayFiltros(): boolean { const F = this.rf; return !!(F.sem || F.sede || F.marca || F.seguro || F.resp || F.q); }
+  rfLimpiar(): void { Object.assign(this.rf, { sem: '', sede: '', marca: '', seguro: '', resp: '', q: '' }); }
+  private rfSede(v: any): string { return v.sede_nombre ? this.titulo(v.sede_nombre) : 'Sin sede'; }
+  private rfMarca(v: any): string { return v.marca ? this.titulo(v.marca) : 'Sin marca'; }
+
+  private rfGrupo(v: any, modo: string): { k: string; n: string } {
+    if (modo === 'sede') { const n = this.rfSede(v); return { k: (n === 'Sin sede' ? '~' : '') + n, n }; }
+    if (modo === 'marca') { const n = this.rfMarca(v); return { k: (n === 'Sin marca' ? '~' : '') + n, n }; }
+    if (modo === 'semaforo') {
+      const i = Math.max(0, this.rfSemaforos.findIndex(x => x.k === v.semaforo));
+      return { k: String(i), n: this.rfSemaforos[i].n };
+    }
+    return { k: '', n: '' };
+  }
+
+  get rfDatos(): any {
+    const F = this.rf;
+    const k = [F.sem, F.sede, F.marca, F.seguro, F.resp, F.q, F.agrupar].join('¦');
+    if (this.rfMemo && this.rfMemo.ref === this.vhLista && this.rfMemo.k === k) return this.rfMemo.v;
+    const todos = this.vhLista || [];
+    const q = this.norm(F.q);
+    const partes = q ? q.split(' ') : [];
+    // Todo menos el semáforo (para contar los chips de estado)
+    const pre = todos.filter(v =>
+      (!F.sede || this.rfSede(v) === F.sede) &&
+      (!F.marca || this.rfMarca(v) === F.marca) &&
+      (!F.seguro || this.rfItem(v, 'poliza').estado === F.seguro) &&
+      (!F.resp || (F.resp === 'si') === !!v.responsable_nombre) &&
+      (!partes.length || (() => {
+        const t = this.norm([v.placas, v.numero_economico, v.numero_serie, v.marca, v.modelo, v.anio, v.color, v.responsable_nombre, v.sede_nombre].filter(this.rpHay).join(' '));
+        return partes.every(p => t.includes(p));
+      })()));
+    const lista = pre.filter(v => !F.sem || v.semaforo === F.sem).sort((a, b) => {
+      const ga = this.rfGrupo(a, F.agrupar).k, gb = this.rfGrupo(b, F.agrupar).k;
+      return ga.localeCompare(gb, 'es') || String(a.placas || '').localeCompare(String(b.placas || ''), 'es', { numeric: true });
+    });
+    const grupos: any[] = [];
+    for (const v of lista) {
+      const g0 = this.rfGrupo(v, F.agrupar);
+      let g = grupos[grupos.length - 1];
+      if (!g || g.k !== g0.k) { g = { k: g0.k, n: g0.n, items: [] }; grupos.push(g); }
+      g.items.push(v);
+    }
+    const contar = (l: any[], f: (v: any) => string) => {
+      const m = new Map<string, number>();
+      for (const v of l) m.set(f(v), (m.get(f(v)) || 0) + 1);
+      return [...m.entries()].map(([n, total]) => ({ n, total })).sort((a, b) => b.total - a.total || a.n.localeCompare(b.n, 'es'));
+    };
+    const sem = { verde: 0, ambar: 0, rojo: 0 } as any;
+    for (const v of lista) if (sem[v.semaforo] !== undefined) sem[v.semaforo]++;
+    const semPre = { verde: 0, ambar: 0, rojo: 0 } as any;
+    for (const v of pre) if (semPre[v.semaforo] !== undefined) semPre[v.semaforo]++;
+    const conSalud = lista.filter(v => v.salud !== null && v.salud !== undefined);
+    const filtros: string[] = [];
+    if (F.sem) filtros.push(this.rfSemaforos.find(x => x.k === F.sem)?.n || F.sem);
+    if (F.sede) filtros.push('Sede ' + F.sede);
+    if (F.marca) filtros.push(F.marca);
+    if (F.seguro) filtros.push(F.seguro === 'verde' ? 'Seguro vigente' : F.seguro === 'ambar' ? 'Seguro por vencer' : 'Seguro vencido o sin póliza');
+    if (F.resp) filtros.push(F.resp === 'si' ? 'Con responsable' : 'Sin responsable');
+    if (F.q) filtros.push('Búsqueda "' + F.q + '"');
+    const v = {
+      lista, grupos, sem, totalPre: pre.length,
+      semChips: this.rfSemaforos.map(x => ({ k: x.k, n: x.n, total: semPre[x.k] })).filter(x => x.total > 0),
+      barra: this.rfSemaforos.slice().reverse().map(x => ({ n: x.n, color: x.color, total: sem[x.k] })).filter(x => x.total > 0),
+      sedes: contar(todos, x => this.rfSede(x)), marcas: contar(todos, x => this.rfMarca(x)),
+      saludProm: conSalud.length ? Math.round(conSalud.reduce((n, x) => n + Number(x.salud), 0) / conSalud.length) : 0,
+      seguroMal: lista.filter(x => this.rfItem(x, 'poliza').estado === 'rojo').length,
+      filtrosTexto: filtros.length ? filtros.join(' · ') : 'Todas las unidades activas'
+    };
+    this.rfMemo = { ref: this.vhLista, k, v };
+    return v;
+  }
+
+  async rfDescargarPdf(): Promise<void> {
+    const D = this.rfDatos;
+    if (!D?.lista?.length || this.rf.generando) return;
+    this.rf.generando = true;
+    try {
+      const blob = await this.rfCrearPdf(D);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'DOZZER-parque-vehicular-' + new Date().toISOString().slice(0, 10) + '.pdf';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      this.notificar('exito', 'PDF listo', D.lista.length + ' unidades en el reporte.', 2500);
+    } catch {
+      this.notificar('error', 'No se pudo generar el PDF', 'Inténtalo de nuevo.', 4000);
+    } finally { this.rf.generando = false; }
+  }
+
+  // Carta horizontal: encabezado con logo, resumen, semáforo y tabla agrupada
+  private async rfCrearPdf(D: any): Promise<Blob> {
+    type RGB = [number, number, number];
+    const hex = (h: string): RGB => { const n = parseInt(h.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+    const NAVY: RGB = [23, 38, 61], GRIS: RGB = [110, 120, 135], CLARO: RGB = [245, 247, 250], LINEA: RGB = [218, 224, 232];
+    const ACENTO: RGB = [33, 161, 121];
+    const COLOR: Record<string, RGB> = { verde: [33, 150, 95], ambar: [214, 140, 30], rojo: [200, 60, 70], gris: [160, 168, 180] };
+    const tinte = (c: RGB, f: number): RGB => [Math.round(c[0] + (255 - c[0]) * f), Math.round(c[1] + (255 - c[1]) * f), Math.round(c[2] + (255 - c[2]) * f)];
+    const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'landscape', compress: true });
+    const X = 12, W = 255.4, R = X + W, PIE = 203;
+    const ajustar = (t: any, ancho: number) => {
+      let s = String(t ?? '').replace(/\s+/g, ' ').trim();
+      if (doc.getTextWidth(s) <= ancho) return s;
+      while (s.length && doc.getTextWidth(s + '...') > ancho) s = s.slice(0, -1);
+      return s + '...';
+    };
+    const fecha = (f: any) => { const m = String(f || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1].slice(2) : ''; };
+    const logo = await this.cargarLogo();
+    const ahora = new Date();
+    const sello = ahora.toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' }) + ', ' +
+      ahora.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' h';
+
+    const encabezado = (primera: boolean) => {
+      if (logo) { try { doc.addImage(logo, 'PNG', X, 10, 50, 50 * 227 / 879, 'logo', 'FAST'); } catch { /* sin logo */ } }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(primera ? 15 : 12); doc.setTextColor(...NAVY);
+      doc.text('REPORTE DEL PARQUE VEHICULAR', R, primera ? 17 : 16, { align: 'right' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
+      doc.text(ajustar(D.filtrosTexto, 180), R, primera ? 22.5 : 21.5, { align: 'right' });
+      doc.setDrawColor(...NAVY); doc.setLineWidth(0.8); doc.line(X, 26, R, 26);
+      doc.setDrawColor(...ACENTO); doc.line(R - 40, 26, R, 26);
+    };
+    const cols = [
+      { t: 'No.', w: 8 }, { t: 'Placas', w: 20 }, { t: 'No. eco.', w: 15 }, { t: 'Unidad', w: 50 }, { t: 'Responsable', w: 40 },
+      { t: 'Kilometraje', w: 17 }, { t: 'Seguro', w: 24 }, { t: 'Verificación', w: 22 }, { t: 'Tenencia', w: 17 }, { t: 'Servicio', w: 24.4 }, { t: 'Salud', w: 18 }
+    ];
+    const cabecera = (y: number) => {
+      doc.setFillColor(...NAVY); doc.rect(X, y, W, 7.5, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.3); doc.setTextColor(255, 255, 255);
+      let x = X; cols.forEach(c => { doc.text(c.t, x + 2, y + 4.9); x += c.w; });
+      return y + 7.5;
+    };
+
+    // ---- Resumen ----
+    encabezado(true);
+    let y = 32;
+    const cajas: [string, string, RGB | null][] = [
+      ['UNIDADES', D.lista.length.toLocaleString('es-MX'), ACENTO], ['SALUD PROMEDIO', D.saludProm + '%', null],
+      ['AL DÍA', String(D.sem.verde), COLOR['verde']], ['REQUIEREN ATENCIÓN', String(D.sem.ambar), COLOR['ambar']],
+      ['URGENTES', String(D.sem.rojo), COLOR['rojo']], ['SEGURO VENCIDO O SIN PÓLIZA', String(D.seguroMal), null]
+    ];
+    const cw = (W - 5 * 3) / 6;
+    cajas.forEach(([l, v, c], i) => {
+      const cx = X + i * (cw + 3);
+      doc.setFillColor(...CLARO); doc.roundedRect(cx, y, cw, 16, 2, 2, 'F');
+      doc.setFillColor(...(c || LINEA)); doc.rect(cx, y + 2, 1.2, 12, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(6.6); doc.setTextColor(...GRIS); doc.text(ajustar(l, cw - 6), cx + 4.5, y + 5.6);
+      doc.setFontSize(14); doc.setTextColor(...NAVY); doc.text(v, cx + 4.5, y + 12.6);
+    });
+    y += 23;
+
+    // Estado de la flota (barra de semáforo)
+    if (D.barra.length) {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
+      doc.text('ESTADO DE LA FLOTA', X, y);
+      y += 3;
+      const total = D.barra.reduce((n: number, t: any) => n + t.total, 0) || 1;
+      let bx = X;
+      D.barra.forEach((t: any, i: number) => {
+        const bw = W * t.total / total;
+        doc.setFillColor(...hex(t.color)); doc.rect(bx, y, Math.max(bw - (i < D.barra.length - 1 ? 0.6 : 0), 0.3), 4.5, 'F');
+        bx += bw;
+      });
+      y += 9;
+      let lx = X;
+      doc.setFontSize(7.6);
+      D.barra.forEach((t: any) => {
+        const txt = t.n + '  ' + t.total + ' (' + Math.round(t.total / total * 100) + '%)';
+        doc.setFont('helvetica', 'normal');
+        const tw = doc.getTextWidth(txt) + 9;
+        doc.setFillColor(...hex(t.color)); doc.roundedRect(lx, y - 2.6, 3, 3, 0.6, 0.6, 'F');
+        doc.setTextColor(...NAVY); doc.text(txt, lx + 4.5, y);
+        lx += tw;
+      });
+      y += 8;
+    }
+
+    // ---- Tabla ----
+    y = cabecera(y);
+    const filaH = 8.4;
+    const nuevaPagina = () => { doc.addPage('letter', 'landscape'); encabezado(false); return cabecera(31); };
+    const indicador = (x: number, yy: number, ancho: number, estado: string, texto: string) => {
+      doc.setFillColor(...(COLOR[estado] || COLOR['gris'])); doc.circle(x + 3, yy + 4.1, 1, 'F');
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.9); doc.setTextColor(...NAVY);
+      doc.text(ajustar(texto || '—', ancho - 6), x + 5.2, yy + 5.1);
+    };
+    let n = 0, zebra = false;
+    for (const g of D.grupos) {
+      if (g.n) {
+        if (y + 6.5 + filaH > PIE - 4) y = nuevaPagina();
+        doc.setFillColor(...tinte(ACENTO, 0.86)); doc.rect(X, y, W, 6.5, 'F');
+        doc.setFillColor(...ACENTO); doc.rect(X, y, 1.4, 6.5, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(7.8); doc.setTextColor(...NAVY);
+        doc.text(String(g.n).toUpperCase(), X + 4, y + 4.4);
+        doc.setFont('helvetica', 'normal'); doc.setTextColor(...GRIS);
+        doc.text(g.items.length + (g.items.length === 1 ? ' unidad' : ' unidades'), R - 3, y + 4.4, { align: 'right' });
+        y += 6.5; zebra = false;
+      }
+      for (const v of g.items) {
+        if (y + filaH > PIE - 4) y = nuevaPagina();
+        if (zebra) { doc.setFillColor(...CLARO); doc.rect(X, y, W, filaH, 'F'); }
+        zebra = !zebra; n++;
+        let x = X;
+        const celda = (i: number, fn: (x: number, w: number) => void) => { fn(x, cols[i].w); x += cols[i].w; };
+        celda(0, (cx, w) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.setTextColor(...GRIS); doc.text(String(n), cx + 2, y + 5.1); });
+        celda(1, (cx, w) => {
+          doc.setDrawColor(...NAVY); doc.setLineWidth(0.3); doc.roundedRect(cx + 1.2, y + 1.6, w - 3, 5.2, 0.8, 0.8);
+          doc.setFont('courier', 'bold'); doc.setFontSize(7.6); doc.setTextColor(...NAVY);
+          doc.text(ajustar(v.placas || 'S/P', w - 5), cx + 1.2 + (w - 3) / 2, y + 5.2, { align: 'center' });
+        });
+        celda(2, (cx, w) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.2); doc.setTextColor(...NAVY); doc.text(ajustar(v.numero_economico || '—', w - 3), cx + 2, y + 5.1); });
+        celda(3, (cx, w) => {
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(7.2); doc.setTextColor(...NAVY);
+          doc.text(ajustar(this.rfUnidad(v), w - 3), cx + 2, y + 3.5);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2); doc.setTextColor(...GRIS);
+          doc.text(ajustar([v.color ? this.titulo(v.color) : '', v.numero_serie ? 'Serie ' + v.numero_serie : ''].filter(Boolean).join(' · ') || '—', w - 3), cx + 2, y + 6.8);
+        });
+        celda(4, (cx, w) => {
+          doc.setFont('helvetica', v.responsable_nombre ? 'normal' : 'italic'); doc.setFontSize(7.2); doc.setTextColor(...(v.responsable_nombre ? NAVY : GRIS));
+          doc.text(ajustar(v.responsable_nombre ? this.titulo(v.responsable_nombre) : 'Sin responsable', w - 3), cx + 2, y + 3.5);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2); doc.setTextColor(...GRIS);
+          doc.text(ajustar(this.rfSede(v), w - 3), cx + 2, y + 6.8);
+        });
+        celda(5, (cx, w) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(7.2); doc.setTextColor(...NAVY); doc.text(v.km_actual ? Number(v.km_actual).toLocaleString('es-MX') : '—', cx + w - 3, y + 5.1, { align: 'right' }); });
+        const pol = this.rfItem(v, 'poliza'), ver = this.rfItem(v, 'verificacion'), ten = this.rfItem(v, 'tenencia'), srv = this.rfItem(v, 'servicio');
+        celda(6, (cx, w) => indicador(cx, y, w, pol.estado, v.poliza_vigencia ? (pol.estado === 'rojo' ? 'Venció ' : 'Vence ') + fecha(v.poliza_vigencia) : 'Sin póliza'));
+        celda(7, (cx, w) => indicador(cx, y, w, ver.estado, v.proxima_verificacion ? fecha(v.proxima_verificacion) : 'Sin fecha'));
+        celda(8, (cx, w) => indicador(cx, y, w, ten.estado, v.tenencia_anio ? 'Pagada ' + v.tenencia_anio : 'Sin pago'));
+        celda(9, (cx, w) => indicador(cx, y, w, srv.estado, srv.texto));
+        celda(10, (cx, w) => {
+          const sal = Number(v.salud ?? 0), c = COLOR[v.semaforo] || COLOR['gris'];
+          doc.setFillColor(...LINEA); doc.roundedRect(cx + 2, y + 5.6, w - 5, 1.4, 0.7, 0.7, 'F');
+          doc.setFillColor(...c); doc.roundedRect(cx + 2, y + 5.6, Math.max(0.8, (w - 5) * sal / 100), 1.4, 0.7, 0.7, 'F');
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(7.4); doc.setTextColor(...c);
+          doc.text(v.salud === null || v.salud === undefined ? '—' : sal + '%', cx + 2, y + 4.3);
+        });
+        y += filaH;
+      }
+    }
+    doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, y, R, y);
+
+    // Leyenda, total y firmas
+    if (y + 44 > PIE - 2) { doc.addPage('letter', 'landscape'); encabezado(false); y = 34; } else y += 6;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
+    let lx = X;
+    ([['verde', 'Al día'], ['ambar', 'Próximo a vencer'], ['rojo', 'Vencido / atrasado'], ['gris', 'Sin dato']] as [string, string][]).forEach(([c, t]) => {
+      doc.setFillColor(...COLOR[c]); doc.circle(lx + 1.2, y - 1, 1, 'F');
+      doc.text(t, lx + 3.4, y); lx += doc.getTextWidth(t) + 9;
+    });
+    doc.text('La salud se calcula con seguro, verificación, tenencia, servicio, Pit Stop y pendientes abiertos.', R, y, { align: 'right' });
+    y += 7;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
+    doc.text('TOTAL: ' + D.lista.length.toLocaleString('es-MX') + (D.lista.length === 1 ? ' unidad' : ' unidades'), X, y);
+    const fy = y + 20, fw = 70;
+    [['Elaboró', this.titulo(this.miNombre)], ['Revisó', ''], ['Vo. Bo.', '']].forEach(([rol, nombre], i) => {
+      const fx = X + 10 + i * (fw + (W - 20 - 3 * fw) / 2);
+      doc.setDrawColor(...NAVY); doc.setLineWidth(0.35); doc.line(fx, fy, fx + fw, fy);
+      doc.setFont('helvetica', nombre ? 'bold' : 'italic'); doc.setFontSize(7.8); doc.setTextColor(...(nombre ? NAVY : [170, 178, 190] as RGB));
+      doc.text(nombre ? ajustar(String(nombre).toUpperCase(), fw) : 'Nombre y firma', fx + fw / 2, fy + 4.2, { align: 'center' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.3); doc.setTextColor(...GRIS);
+      doc.text(rol, fx + fw / 2, fy + 8, { align: 'center' });
+    });
+
     const paginas = doc.getNumberOfPages();
     for (let i = 1; i <= paginas; i++) {
       doc.setPage(i);
