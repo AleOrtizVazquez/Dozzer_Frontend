@@ -5287,7 +5287,8 @@ export class VehiculosComponent {
                 <button class="ax-op" *ngFor="let a of actAreas" (click)="actElegirArea(a.id)" [class.ax-op-lista]="a.total && a.hechos >= a.total">
                   <span class="ax-op-ico"><ico [n]="a.total && a.hechos >= a.total ? 'check' : 'pin'"></ico></span>
                   <span class="ax-op-txt"><b>{{ a.nombre | titlecase }}</b>
-                    <small>{{ a.total && a.hechos >= a.total ? 'Revisada' : (a.hechos ? a.hechos + ' de ' + a.total + ' revisados' : a.total + ' bienes') }}</small></span>
+                    <small>{{ a.total && a.hechos >= a.total ? 'Revisada' : (a.hechos ? a.hechos + ' de ' + a.total + ' revisados' : a.total + ' bienes') }}</small>
+                    <span class="ax-minibarra" *ngIf="a.total && a.hechos && a.hechos < a.total"><i [style.width.%]="a.hechos * 100 / a.total"></i></span></span>
                   <ico class="ax-op-chev" n="chevright"></ico>
                 </button>
                 <p class="ax-vacio" *ngIf="!actAreas.length">No hay áreas{{ act.q ? ' con ese nombre' : ' en esta sede' }}.</p>
@@ -5296,12 +5297,17 @@ export class VehiculosComponent {
 
             <!-- 3. Revisando el área -->
             <ng-container *ngIf="act.paso==='trabajo'">
-              <div class="ax-hero">
+              <button type="button" class="ax-hero ax-hero-btn" (click)="actVerAvance('listos')">
                 <small>Estás en</small>
                 <h1>{{ actNombreArea | titlecase }}</h1>
                 <div class="ax-barra"><i [style.width.%]="actAvance"></i></div>
-                <span>{{ actRevisadosArea | number }} de {{ (actRevisadosArea + actPendientes.length) | number }} revisados</span>
-              </div>
+                <div class="ax-hero-cifras">
+                  <span><b>{{ actRevisadosArea | number }}</b>listos</span>
+                  <span><b>{{ actPendientes.length | number }}</b>faltan</span>
+                  <span *ngIf="actSinEtiquetaArea"><b>{{ actSinEtiquetaArea | number }}</b>sin etiqueta</span>
+                </div>
+                <span class="ax-hero-ver">Ver lo que llevo<ico n="chevright"></ico></span>
+              </button>
 
               <div class="ax-video" [hidden]="!act.escaneando" [class.ax-video-flot]="act.ficha || act.nuevo || act.libre">
                 <video #camAct playsinline muted></video><span class="ax-mira"></span>
@@ -5408,6 +5414,45 @@ export class VehiculosComponent {
               </div>
             </div>
 
+            <!-- Avance del área: lo que ya llevo (con foto) y lo que falta -->
+            <div class="ax-fondo" *ngIf="act.avance" (click)="act.avance=null">
+              <div class="ax-hoja" (click)="$event.stopPropagation()">
+                <button class="ax-cerrar" (click)="act.avance=null" aria-label="Cerrar">×</button>
+                <div class="ax-hoja-cuerpo ax-hoja-sola">
+                  <h2>{{ actNombreArea | titlecase }}</h2>
+                  <p class="ax-texto-hoja">{{ actRevisadosArea | number }} de {{ (actRevisadosArea + actPendientes.length) | number }} revisados · {{ actAvance }}%</p>
+                  <div class="ax-seg ax-seg-2">
+                    <button [class.on]="act.avance==='listos'" (click)="act.avance='listos'">Listos ({{ (actListos.length + actBajasArea.length) | number }})</button>
+                    <button [class.on]="act.avance==='faltan'" (click)="act.avance='faltan'">Faltan ({{ actPendientes.length | number }})</button>
+                  </div>
+                  <div class="ax-lista ax-lista-hoja" *ngIf="act.avance==='listos'">
+                    <button class="ax-bien" *ngFor="let x of actListos" (click)="act.avance=null; actAbrir(x.b)">
+                      <span class="ax-bien-foto"><img *ngIf="x.b.foto_mini" [src]="x.b.foto_mini" alt="" loading="lazy"><ico *ngIf="!x.b.foto_mini" n="image"></ico></span>
+                      <span class="ax-op-txt"><b>{{ (x.b.articulo | titlecase) || 'Bien sin nombre' }}</b>
+                        <small>{{ x.b.clave || 'Guardando…' }}<ng-container *ngIf="x.b.etiqueta"> · {{ x.b.etiqueta }}</ng-container><ng-container *ngIf="x.b.usuario_directo"> · {{ x.b.usuario_directo | titlecase }}</ng-container></small></span>
+                      <span class="ax-tipo" [ngClass]="'ax-tipo-' + x.tipo">{{ actTextoTipo(x.tipo) }}</span>
+                    </button>
+                    <div class="ax-bien ax-bien-ver ax-quitado" *ngFor="let h of actBajasArea">
+                      <span class="ax-bien-foto"><img *ngIf="h.foto && !h.foto.startsWith('blob:')" [src]="h.foto" alt="" loading="lazy"><ico *ngIf="!h.foto || h.foto.startsWith('blob:')" n="image"></ico></span>
+                      <span class="ax-op-txt"><b>{{ (h.articulo | titlecase) || 'Bien sin nombre' }}</b><small>{{ h.clave }}</small></span>
+                      <span class="ax-tipo ax-tipo-baja">Baja</span>
+                    </div>
+                    <p class="ax-vacio" *ngIf="!actListos.length && !actBajasArea.length">Todavía no revisas nada en esta área. Escanea la primera etiqueta.</p>
+                  </div>
+                  <div class="ax-lista ax-lista-hoja" *ngIf="act.avance==='faltan'">
+                    <div class="ax-bien ax-bien-ver" *ngFor="let b of actPendientes | slice:0:act.verMas; trackBy: trackBien">
+                      <span class="ax-bien-foto"><img *ngIf="b.foto_mini" [src]="b.foto_mini" alt="" loading="lazy"><ico *ngIf="!b.foto_mini" n="image"></ico></span>
+                      <span class="ax-op-txt"><b>{{ (b.articulo | titlecase) || 'Bien sin nombre' }}</b>
+                        <small>{{ b.clave }}<ng-container *ngIf="b.usuario_directo || b.responsable"> · {{ (b.usuario_directo || b.responsable) | titlecase }}</ng-container></small></span>
+                      <span class="ax-chip" *ngIf="!b.etiqueta">Sin etiqueta</span>
+                    </div>
+                    <button class="ax-mas" *ngIf="actPendientes.length > act.verMas" (click)="act.verMas = act.verMas + 50">Ver {{ actPendientes.length - act.verMas | number }} más</button>
+                    <p class="ax-vacio" *ngIf="!actPendientes.length">No falta nada: el área está completa.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <!-- Elegir persona: primero las de esta sede; al escribir busca en todas -->
             <div class="ax-fondo ax-fondo-arriba" *ngIf="act.pp as pp" (click)="act.pp=null">
               <div class="ax-hoja" (click)="$event.stopPropagation()">
@@ -5453,20 +5498,21 @@ export class VehiculosComponent {
                   <span class="ax-etq">Etiqueta nueva · {{ L.codigo }}</span>
                   <h2>¿Qué es?</h2>
                   <p class="ax-texto-hoja">Toca el bien al que le pegaste la etiqueta.</p>
-                  <div class="ax-buscar ax-buscar-hoja" *ngIf="L.buscar || actGruposSinEtiqueta('').length > 6">
+                  <div class="ax-buscar ax-buscar-hoja" *ngIf="L.buscar || actSinEtiqueta('').length > 6">
                     <ico n="search"></ico>
                     <input [(ngModel)]="L.q" placeholder="Buscar (también en otras áreas)">
                   </div>
                   <div class="ax-lista ax-lista-hoja">
-                    <button class="ax-bien" *ngFor="let g of actGruposSinEtiqueta(L.q)" (click)="actLigarLibre(g.items[0])">
-                      <span class="ax-bien-foto"><img *ngIf="g.foto" [src]="g.foto" alt="" loading="lazy"><ico *ngIf="!g.foto" n="image"></ico></span>
-                      <span class="ax-op-txt"><b>{{ g.nombre | titlecase }}</b>
-                        <small>{{ g.items.length > 1 ? g.items.length + ' iguales sin etiqueta' : g.items[0].clave }}<ng-container *ngIf="g.idUbicacion !== act.idUbicacion"> · está en {{ (g.ubicacion || 'otra área') | titlecase }}</ng-container></small></span>
-                      <span class="ax-cuantos" *ngIf="g.items.length > 1">×{{ g.items.length }}</span>
+                    <button class="ax-bien" *ngFor="let b of actSinEtiqueta(L.q); trackBy: trackBien" (click)="actLigarLibre(b)">
+                      <span class="ax-bien-foto"><img *ngIf="b.foto_mini" [src]="b.foto_mini" alt="" loading="lazy"><ico *ngIf="!b.foto_mini" n="image"></ico></span>
+                      <span class="ax-op-txt"><b>{{ (b.articulo | titlecase) || 'Bien sin nombre' }}</b>
+                        <small>{{ b.clave || 's/clave' }}<ng-container *ngIf="b.usuario_directo || b.responsable"> · {{ (b.usuario_directo || b.responsable) | titlecase }}</ng-container></small>
+                        <small *ngIf="actDetalleBien(b) as d">{{ d }}</small>
+                        <small class="ax-otra-area" *ngIf="b.id_ubicacion !== act.idUbicacion">Está en {{ (b.ubicacion || 'otra área') | titlecase }}</small></span>
                     </button>
-                    <p class="ax-vacio" *ngIf="!actGruposSinEtiqueta(L.q).length">{{ (L.q || '').trim() ? 'No hay bienes sin etiqueta con ese nombre en la sede.' : 'Aquí ya no quedan bienes sin etiqueta.' }}</p>
+                    <p class="ax-vacio" *ngIf="!actSinEtiqueta(L.q).length">{{ (L.q || '').trim() ? 'No hay bienes sin etiqueta con ese nombre en la sede.' : 'Aquí ya no quedan bienes sin etiqueta.' }}</p>
                   </div>
-                  <button class="ax-texto-btn ax-buscar-link" *ngIf="!L.buscar && actGruposSinEtiqueta('').length <= 6" (click)="L.buscar=true">¿No está? Buscar en otras áreas</button>
+                  <button class="ax-texto-btn ax-buscar-link" *ngIf="!L.buscar && actSinEtiqueta('').length <= 6" (click)="L.buscar=true">¿No está? Buscar en otras áreas</button>
                   <button class="ax-grande ax-naranja" (click)="actNuevo(L.codigo)"><ico n="plus"></ico>No está en el sistema · es nuevo</button>
                 </div>
               </div>
@@ -6367,7 +6413,6 @@ export class VehiculosComponent {
     .ax-texto-hoja{color:#6b7a8d;font-size:15px;margin:4px 0 14px}
     .ax-buscar-hoja{box-shadow:none;border:1.5px solid #e3e9f1}
     .ax-buscar-link{color:#244c78;font-weight:700;padding:10px}
-    .ax-cuantos{flex-shrink:0;min-width:38px;height:30px;border-radius:999px;background:#244c78;color:#fff;font-weight:800;font-size:14px;display:grid;place-items:center;padding:0 8px}
     .ax-naranja{background:linear-gradient(135deg,#f28c1e,#e2731a);box-shadow:0 10px 24px #f28c1e44}
     .ax-sub{font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#8a97a8;margin:26px 4px 10px}
     .ax-bien{padding:10px 14px 10px 10px}
@@ -8510,6 +8555,22 @@ export class VehiculosComponent {
       .bx-pill .bx-chev{display:none}
       .bx-pill ico{width:17px;height:17px}
     }
+    .ax-hero-btn{display:block;width:100%;border:0;text-align:left;font-family:inherit;cursor:pointer;transition:transform .12s}
+    .ax-hero-btn:active{transform:scale(.99)}
+    .ax-hero-cifras{display:flex;flex-wrap:wrap;gap:18px;margin-bottom:12px}
+    .ax-hero-cifras span{display:flex;align-items:baseline;gap:6px;font-size:14px;opacity:.85;font-weight:600}
+    .ax-hero-cifras b{font-size:22px;font-weight:800;opacity:1}
+    .ax-hero-ver{display:inline-flex;align-items:center;gap:6px;background:#ffffff1f;border-radius:999px;padding:7px 12px 7px 14px;font-size:14px;font-weight:700;position:relative;z-index:1}
+    .ax-hero-ver ico{width:16px;height:16px}
+    .ax-minibarra{display:block;height:5px;border-radius:99px;background:#e9eef4;overflow:hidden;margin-top:4px;max-width:180px}
+    .ax-minibarra i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#f28c1e,#ffb45c)}
+    .ax-otra-area{color:#a8650f!important;font-weight:700}
+    .ax-seg-2{grid-template-columns:repeat(2,1fr);margin-top:4px}
+    .ax-tipo{flex-shrink:0;font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;background:#e8f6ee;color:#21835a}
+    .ax-tipo-movido{background:#eaf1fa;color:#244c78}
+    .ax-tipo-nuevo{background:#fff4dc;color:#a8650f}
+    .ax-tipo-previo{background:#f1f4f8;color:#6b7a8d}
+    .ax-tipo-baja{background:#fdecee;color:#c0434b}
   `]
 })
 export class AppComponent {
@@ -12085,7 +12146,7 @@ export class AppComponent {
 
   actInicial(): any {
     return { cargado: false, paso: 'sede', idSede: null, idUbicacion: null, q: '', manual: '', escribir: false, error: '',
-             escaneando: false, verMas: 50, ficha: null, libre: null, nuevo: null, cierre: null, log: [], ver: 0 };
+             escaneando: false, verMas: 50, ficha: null, libre: null, nuevo: null, cierre: null, avance: null, log: [], ver: 0 };
   }
 
   private actLlave(): string { return 'dozzer_act_' + this.email; }
@@ -12283,11 +12344,15 @@ export class AppComponent {
   // Bienes sin etiqueta: los del área (o los de la sede que coinciden con la búsqueda)
   actSinEtiqueta(q: string): any[] {
     const a = this.act;
-    return this.actMemo('sinetq', [this.bienes, a.idUbicacion, a.idSede, q, a.ver], () => {
+    return this.actMemo('sinetq-' + (q || ''), [this.bienes, a.idUbicacion, a.idSede, a.ver], () => {
       const t = this.norm(q || '');
       if (!t) return this.actPendientes.filter(b => !b.etiqueta && b.id_bien > 0);
       const palabras = t.split(/\s+/).filter(Boolean);
-      return this.bienes.filter(b => b.id_sede === a.idSede && !b.etiqueta && b.id_bien > 0 && palabras.every(p => b._busqueda.includes(p))).slice(0, 40);
+      return this.bienes.filter(b => b.id_sede === a.idSede && !b.etiqueta && b.id_bien > 0 && palabras.every(p => b._busqueda.includes(p)))
+        .sort((x, y) => Number(x.id_ubicacion !== a.idUbicacion) - Number(y.id_ubicacion !== a.idUbicacion)
+          || String(x.articulo || '').localeCompare(String(y.articulo || ''), 'es')
+          || String(x.clave || '').localeCompare(String(y.clave || ''), 'es', { numeric: true }))
+        .slice(0, 40);
     });
   }
 
@@ -12306,7 +12371,7 @@ export class AppComponent {
   actCambiarArea(): void {
     this.actDetenerCamara(true);
     const a = this.act;
-    a.paso = 'area'; a.q = ''; a.ficha = null; a.nuevo = null; a.libre = null;
+    a.paso = 'area'; a.q = ''; a.ficha = null; a.nuevo = null; a.libre = null; a.avance = null;
   }
 
   // ----- Lectura (pistola, cámara o escrito) -----
@@ -12329,6 +12394,7 @@ export class AppComponent {
       if (a.paso !== 'cierre') this.notificar('info', 'Primero elige el área', 'Toca la sede y el área donde estás.', 2500);
       return;
     }
+    a.avance = null;   // al escanear se cierra la lista de avance para ver la ficha
     const cod = this.codigoDeTexto(txt);
     const n = a.nuevo, f = a.ficha;
     if (n) {
@@ -12402,21 +12468,46 @@ export class AppComponent {
     this.etq.cantidad = Math.max(1, Math.min(800, this.actSinEtiquetaSede));
   }
 
-  // "¿Qué es?": bienes sin etiqueta agrupados; los iguales (mismo nombre, marca y modelo en la misma área) salen juntos
-  actGruposSinEtiqueta(q: string): { nombre: string; foto: string; idUbicacion: any; ubicacion: string; items: any[] }[] {
-    return this.actMemo('grupos-' + (q || ''), [this.bienes, this.act.idUbicacion, this.act.idSede, this.act.ver], () => {
-      const lista = this.actSinEtiqueta((q || '').trim());
-      const grupos = new Map<string, any>();
-      for (const b of lista) {
-        const k = [this.norm(b.articulo || ''), this.norm(b.marca || ''), this.norm(b.modelo || ''), b.id_ubicacion].join('|');
-        if (!grupos.has(k)) grupos.set(k, { nombre: b.articulo || 'Bien sin nombre', foto: '', idUbicacion: b.id_ubicacion, ubicacion: b.ubicacion || '', items: [] });
-        const g = grupos.get(k);
-        g.items.push(b);
-        if (!g.foto && b.foto_mini) g.foto = b.foto_mini;
-      }
-      return Array.from(grupos.values()).sort((x, y) =>
-        Number(x.idUbicacion !== this.act.idUbicacion) - Number(y.idUbicacion !== this.act.idUbicacion) || String(x.nombre).localeCompare(String(y.nombre), 'es'));
+  // Marca, modelo y serie: lo que distingue a dos bienes con el mismo nombre en "¿Qué es?"
+  actDetalleBien(b: any): string {
+    return [b.marca, b.modelo, b.numero_serie ? 'Serie ' + b.numero_serie : ''].map(x => String(x || '').trim()).filter(Boolean).join(' · ');
+  }
+
+  // Bienes del área (aún por revisar) que no tienen etiqueta
+  get actSinEtiquetaArea(): number {
+    return this.actSinEtiqueta('').length;
+  }
+
+  // ----- Avance del área: lo que ya llevo y lo que falta -----
+
+  actVerAvance(pestana: 'listos' | 'faltan'): void {
+    this.act.avance = pestana;
+  }
+
+  // Revisados en el área (en este equipo o por otro en los últimos 30 días), lo más reciente primero
+  get actListos(): { b: any; tipo: string; t: number }[] {
+    const a = this.act;
+    return this.actMemo('listos', [this.bienes, a.idUbicacion, a.ver, a.log], () => {
+      const rev = this.actRevisados.get(a.idUbicacion) || new Set();
+      const hist = new Map<any, any>();
+      for (const h of a.log) if (h.idUbicacion === a.idUbicacion && !hist.has(h.id)) hist.set(h.id, h);
+      return this.bienes
+        .filter(b => b.id_ubicacion === a.idUbicacion && (rev.has(b.id_bien) || this.actVerificadoReciente(b)))
+        .map(b => {
+          const h = hist.get(b.id_bien);
+          return { b, tipo: h?.tipo || 'previo', t: h?.t || Date.parse(b.fecha_verificacion) || 0 };
+        })
+        .sort((x, y) => y.t - x.t);
     });
+  }
+
+  // Bajas hechas en esta área (ya no están en la lista de bienes; se muestran desde el historial)
+  get actBajasArea(): any[] {
+    return this.actHechos.filter(h => h.tipo === 'baja');
+  }
+
+  actTextoTipo(tipo: string): string {
+    return ({ ok: 'Confirmado', movido: 'Movido aquí', nuevo: 'Nuevo', previo: 'Ya verificado' } as any)[tipo] || 'Listo';
   }
 
   actCerrarFicha(): void {
@@ -12548,7 +12639,7 @@ export class AppComponent {
     this.notificar('exito', 'Área terminada: ' + this.titulo(this.actNombreArea),
       (n('ok') + n('movido')) + ' confirmados · ' + n('nuevo') + ' nuevos · ' + n('baja') + ' bajas', 4000);
     this.actDetenerCamara(true);
-    a.cierre = null; a.ficha = null; a.nuevo = null; a.libre = null;
+    a.cierre = null; a.ficha = null; a.nuevo = null; a.libre = null; a.avance = null;
     a.paso = 'area';
     a.q = '';
   }
