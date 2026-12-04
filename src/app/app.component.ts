@@ -2340,9 +2340,16 @@ export class VehiculosComponent {
                       <h2>{{ D.cat?.nombreT || 'Categoría' }}</h2>
                       <span class="rp-hero-filtros">{{ D.filtrosTexto }}</span>
                     </div>
-                    <button class="rp-pdf" [disabled]="app.rp.generando || !D.lista.length" (click)="app.rpDescargarPdf()">
-                      <ico n="download"></ico><span>{{ app.rp.generando ? 'Generando…' : 'Descargar PDF' }}</span>
-                    </button>
+                    <div class="rp-pdf-caja">
+                      <button class="rp-pdf" [disabled]="app.rp.generando || !D.lista.length" (click)="app.rpDescargarPdf()">
+                        <ico n="download"></ico><span>{{ app.rp.generando ? 'Generando…' : 'Descargar PDF' }}</span>
+                      </button>
+                      <label class="rp-opcion" [class.on]="app.rp.conUsuario">
+                        <input type="checkbox" [(ngModel)]="app.rp.conUsuario">
+                        <span class="rp-switch"></span>
+                        Incluir usuario / responsable
+                      </label>
+                    </div>
                   </div>
                   <div class="rp-stats">
                     <div><b>{{ D.lista.length | number }}</b><span>bienes</span></div>
@@ -2597,6 +2604,7 @@ export class VehiculosComponent {
       .rp-item{grid-template-columns:40px minmax(0,1fr) auto;gap:10px;padding:10px 12px}
       .rp-quien,.rp-clave{display:none}
       .rp-pdf{width:100%;justify-content:center}
+      .rp-pdf-caja{width:100%}
     }
     .rf-sep{margin-top:14px}
     .rf-sep ico{width:16px;height:16px;display:block}
@@ -2617,6 +2625,14 @@ export class VehiculosComponent {
       .rf-item{grid-template-columns:78px minmax(0,1fr) 50px}
       .rf-ind{display:none}
     }
+    .rp-pdf-caja{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+    .rp-opcion{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#cfd9e6;cursor:pointer;user-select:none}
+    .rp-opcion input{display:none}
+    .rp-switch{position:relative;width:32px;height:18px;flex-shrink:0;border-radius:999px;background:#ffffff33;transition:background .15s}
+    .rp-switch::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+    .rp-opcion.on{color:#fff}
+    .rp-opcion.on .rp-switch{background:var(--c)}
+    .rp-opcion.on .rp-switch::after{transform:translateX(14px)}
     .rp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
     .rp-head h1{margin:0;font-size:26px;color:#17263d}
     .rp-head p{margin:4px 0 0;color:#6b7a8d;font-size:14px}
@@ -17931,7 +17947,7 @@ export class AppComponent {
   // =========================
   // REPORTE POR CATEGORÍA
   // =========================
-  rp: any = { cls: null, tipos: [] as string[], sede: '', estado: '', asig: '', q: '', verTipos: false, limite: 150, generando: false };
+  rp: any = { cls: null, tipos: [] as string[], sede: '', estado: '', asig: '', q: '', verTipos: false, limite: 150, generando: false, conUsuario: true };
   private rpCatsMemo: { ref: any; v: any[] } | null = null;
   private rpMemo: { ref: any; k: string; v: any } | null = null;
   private readonly rpPaleta = ['#2d6cdf', '#e08a1e', '#21a179', '#8e5bd6', '#d6455d', '#1fa2c4', '#c9a227', '#5b6b80'];
@@ -18112,14 +18128,16 @@ export class AppComponent {
     };
 
     // Columnas de la tabla
+    // Sin la columna de usuario/responsable, su espacio pasa a Artículo y Ubicación
+    const conUsuario = this.rp.conUsuario !== false;
     const cols = [
-      { t: 'No.', w: 9 }, { t: 'Clave', w: 28 }, { t: 'Artículo', w: 58 }, { t: 'Marca', w: 24 }, { t: 'Modelo', w: 28 },
-      { t: 'No. de serie', w: 30 }, { t: 'Usuario / responsable', w: 38 }, { t: 'Ubicación', w: 26.4 }, { t: 'Estado', w: 14 }
+      { t: 'No.', w: 9 }, { t: 'Clave', w: 28 }, { t: 'Artículo', w: conUsuario ? 58 : 82 }, { t: 'Marca', w: 24 }, { t: 'Modelo', w: 28 },
+      { t: 'No. de serie', w: 30 }, { t: 'Usuario / responsable', w: conUsuario ? 38 : 0 }, { t: 'Ubicación', w: conUsuario ? 26.4 : 40.4 }, { t: 'Estado', w: 14 }
     ];
     const cabecera = (y: number) => {
       doc.setFillColor(...NAVY); doc.rect(X, y, W, 7.5, 'F');
       doc.setFont('helvetica', 'bold'); doc.setFontSize(7.3); doc.setTextColor(255, 255, 255);
-      let x = X; cols.forEach(c => { doc.text(c.t, x + 2, y + 4.9); x += c.w; });
+      let x = X; cols.forEach(c => { if (c.w) doc.text(c.t, x + 2, y + 4.9); x += c.w; });
       return y + 7.5;
     };
 
@@ -18197,6 +18215,7 @@ export class AppComponent {
       const celdas = [String(n), b.clave, b.articulo, b.marca, b.modelo, b.numero_serie, this.titulo(quien), ubic, this.rpEstadoTexto(b)];
       let x = X;
       celdas.forEach((c, i) => {
+        if (!cols[i].w) return;
         const ancho = cols[i].w - 3;
         if (i === 2 && this.rpHay(b.caracteristicas)) {
           doc.setFont('helvetica', 'bold'); doc.setFontSize(7.2); doc.setTextColor(...NAVY);
@@ -18220,19 +18239,10 @@ export class AppComponent {
     }
     doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, y, R, y);
 
-    // Total y firmas
-    if (y + 40 > PIE - 2) { doc.addPage('letter', 'landscape'); encabezado(false); y = 34; } else y += 7;
+    // Total
+    if (y + 10 > PIE - 2) { doc.addPage('letter', 'landscape'); encabezado(false); y = 34; } else y += 7;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
     doc.text('TOTAL: ' + D.lista.length.toLocaleString('es-MX') + ' bienes · ' + D.piezas.toLocaleString('es-MX') + ' piezas', X, y);
-    const fy = y + 22, fw = 70;
-    [['Elaboró', this.titulo(this.miNombre)], ['Revisó', ''], ['Vo. Bo.', '']].forEach(([rol, nombre], i) => {
-      const fx = X + 10 + i * (fw + (W - 20 - 3 * fw) / 2);
-      doc.setDrawColor(...NAVY); doc.setLineWidth(0.35); doc.line(fx, fy, fx + fw, fy);
-      doc.setFont('helvetica', nombre ? 'bold' : 'italic'); doc.setFontSize(7.8); doc.setTextColor(...(nombre ? NAVY : [170, 178, 190] as RGB));
-      doc.text(nombre ? ajustar(String(nombre).toUpperCase(), fw) : 'Nombre y firma', fx + fw / 2, fy + 4.2, { align: 'center' });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.3); doc.setTextColor(...GRIS);
-      doc.text(rol, fx + fw / 2, fy + 8, { align: 'center' });
-    });
 
     // Pie en cada página
     const paginas = doc.getNumberOfPages();
@@ -18503,8 +18513,8 @@ export class AppComponent {
     }
     doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, y, R, y);
 
-    // Leyenda, total y firmas
-    if (y + 44 > PIE - 2) { doc.addPage('letter', 'landscape'); encabezado(false); y = 34; } else y += 6;
+    // Leyenda y total
+    if (y + 16 > PIE - 2) { doc.addPage('letter', 'landscape'); encabezado(false); y = 34; } else y += 6;
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
     let lx = X;
     ([['verde', 'Al día'], ['ambar', 'Próximo a vencer'], ['rojo', 'Vencido / atrasado'], ['gris', 'Sin dato']] as [string, string][]).forEach(([c, t]) => {
@@ -18515,15 +18525,6 @@ export class AppComponent {
     y += 7;
     doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
     doc.text('TOTAL: ' + D.lista.length.toLocaleString('es-MX') + (D.lista.length === 1 ? ' unidad' : ' unidades'), X, y);
-    const fy = y + 20, fw = 70;
-    [['Elaboró', this.titulo(this.miNombre)], ['Revisó', ''], ['Vo. Bo.', '']].forEach(([rol, nombre], i) => {
-      const fx = X + 10 + i * (fw + (W - 20 - 3 * fw) / 2);
-      doc.setDrawColor(...NAVY); doc.setLineWidth(0.35); doc.line(fx, fy, fx + fw, fy);
-      doc.setFont('helvetica', nombre ? 'bold' : 'italic'); doc.setFontSize(7.8); doc.setTextColor(...(nombre ? NAVY : [170, 178, 190] as RGB));
-      doc.text(nombre ? ajustar(String(nombre).toUpperCase(), fw) : 'Nombre y firma', fx + fw / 2, fy + 4.2, { align: 'center' });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.3); doc.setTextColor(...GRIS);
-      doc.text(rol, fx + fw / 2, fy + 8, { align: 'center' });
-    });
 
     const paginas = doc.getNumberOfPages();
     for (let i = 1; i <= paginas; i++) {
