@@ -2504,6 +2504,10 @@ export class VehiculosComponent {
                       <option value="">Todas las marcas</option>
                       <option *ngFor="let x of D.marcas" [value]="x.n">{{ x.n }} ({{ x.total }})</option>
                     </select>
+                    <select class="rp-sel" [(ngModel)]="app.rf.anio">
+                      <option value="">Todos los años</option>
+                      <option *ngFor="let x of D.anios" [value]="x.n">{{ x.n }} ({{ x.total }})</option>
+                    </select>
                     <select class="rp-sel" [(ngModel)]="app.rf.seguro">
                       <option value="">Cualquier seguro</option>
                       <option value="verde">Seguro vigente</option>
@@ -2518,6 +2522,7 @@ export class VehiculosComponent {
                     <select class="rp-sel" [(ngModel)]="app.rf.agrupar">
                       <option value="sede">Agrupar por sede</option>
                       <option value="marca">Agrupar por marca</option>
+                      <option value="anio">Agrupar por año</option>
                       <option value="semaforo">Agrupar por estado</option>
                       <option value="">Sin agrupar</option>
                     </select>
@@ -18338,7 +18343,7 @@ export class AppComponent {
   // =========================
   // REPORTE DEL PARQUE VEHICULAR
   // =========================
-  rf: any = { sem: '', sede: '', marca: '', seguro: '', resp: '', q: '', agrupar: 'sede', generando: false };
+  rf: any = { sem: '', sede: '', marca: '', anio: '', seguro: '', resp: '', q: '', agrupar: 'sede', generando: false };
   private rfMemo: { ref: any; k: string; v: any } | null = null;
   readonly rfIndicadores = [
     { k: 'poliza', n: 'Seguro', c: 'Seg' }, { k: 'verificacion', n: 'Verificación', c: 'Ver' },
@@ -18350,14 +18355,16 @@ export class AppComponent {
 
   rfItem(v: any, k: string): any { return (v?.items || []).find((i: any) => i.clave === k) || { estado: 'gris', texto: 'Sin dato' }; }
   rfUnidad(v: any): string { return [v.marca, v.modelo, v.anio].filter(this.rpHay).map((x: any) => typeof x === 'string' ? this.titulo(x) : x).join(' ') || 'Vehículo'; }
-  get rfHayFiltros(): boolean { const F = this.rf; return !!(F.sem || F.sede || F.marca || F.seguro || F.resp || F.q); }
-  rfLimpiar(): void { Object.assign(this.rf, { sem: '', sede: '', marca: '', seguro: '', resp: '', q: '' }); }
+  get rfHayFiltros(): boolean { const F = this.rf; return !!(F.sem || F.sede || F.marca || F.anio || F.seguro || F.resp || F.q); }
+  rfLimpiar(): void { Object.assign(this.rf, { sem: '', sede: '', marca: '', anio: '', seguro: '', resp: '', q: '' }); }
+  private rfAnio(v: any): string { return v.anio ? String(v.anio) : 'Sin año'; }
   private rfSede(v: any): string { return v.sede_nombre ? this.titulo(v.sede_nombre) : 'Sin sede'; }
   private rfMarca(v: any): string { return v.marca ? this.titulo(v.marca) : 'Sin marca'; }
 
   private rfGrupo(v: any, modo: string): { k: string; n: string } {
     if (modo === 'sede') { const n = this.rfSede(v); return { k: (n === 'Sin sede' ? '~' : '') + n, n }; }
     if (modo === 'marca') { const n = this.rfMarca(v); return { k: (n === 'Sin marca' ? '~' : '') + n, n }; }
+    if (modo === 'anio') { const n = this.rfAnio(v); return { k: v.anio ? String(9999 - Number(v.anio)).padStart(4, '0') : '~', n: v.anio ? 'Modelo ' + n : n }; }
     if (modo === 'semaforo') {
       const i = Math.max(0, this.rfSemaforos.findIndex(x => x.k === v.semaforo));
       return { k: String(i), n: this.rfSemaforos[i].n };
@@ -18367,7 +18374,7 @@ export class AppComponent {
 
   get rfDatos(): any {
     const F = this.rf;
-    const k = [F.sem, F.sede, F.marca, F.seguro, F.resp, F.q, F.agrupar].join('¦');
+    const k = [F.sem, F.sede, F.marca, F.anio, F.seguro, F.resp, F.q, F.agrupar].join('¦');
     if (this.rfMemo && this.rfMemo.ref === this.vhLista && this.rfMemo.k === k) return this.rfMemo.v;
     const todos = this.vhLista || [];
     const q = this.norm(F.q);
@@ -18376,6 +18383,7 @@ export class AppComponent {
     const pre = todos.filter(v =>
       (!F.sede || this.rfSede(v) === F.sede) &&
       (!F.marca || this.rfMarca(v) === F.marca) &&
+      (!F.anio || this.rfAnio(v) === F.anio) &&
       (!F.seguro || this.rfItem(v, 'poliza').estado === F.seguro) &&
       (!F.resp || (F.resp === 'si') === !!v.responsable_nombre) &&
       (!partes.length || (() => {
@@ -18407,6 +18415,7 @@ export class AppComponent {
     if (F.sem) filtros.push(this.rfSemaforos.find(x => x.k === F.sem)?.n || F.sem);
     if (F.sede) filtros.push('Sede ' + F.sede);
     if (F.marca) filtros.push(F.marca);
+    if (F.anio) filtros.push(F.anio === 'Sin año' ? 'Sin año' : 'Año ' + F.anio);
     if (F.seguro) filtros.push(F.seguro === 'verde' ? 'Seguro vigente' : F.seguro === 'ambar' ? 'Seguro por vencer' : 'Seguro vencido o sin póliza');
     if (F.resp) filtros.push(F.resp === 'si' ? 'Con responsable' : 'Sin responsable');
     if (F.q) filtros.push('Búsqueda "' + F.q + '"');
@@ -18415,6 +18424,7 @@ export class AppComponent {
       semChips: this.rfSemaforos.map(x => ({ k: x.k, n: x.n, total: semPre[x.k] })).filter(x => x.total > 0),
       barra: this.rfSemaforos.slice().reverse().map(x => ({ n: x.n, color: x.color, total: sem[x.k] })).filter(x => x.total > 0),
       sedes: contar(todos, x => this.rfSede(x)), marcas: contar(todos, x => this.rfMarca(x)),
+      anios: contar(todos, x => this.rfAnio(x)).sort((a, b) => (b.n === 'Sin año' ? -1 : Number(b.n)) - (a.n === 'Sin año' ? -1 : Number(a.n))),
       saludProm: conSalud.length ? Math.round(conSalud.reduce((n, x) => n + Number(x.salud), 0) / conSalud.length) : 0,
       seguroMal: lista.filter(x => this.rfItem(x, 'poliza').estado === 'rojo').length,
       filtrosTexto: filtros.length ? filtros.join(' · ') : 'Todas las unidades activas'
@@ -18661,49 +18671,134 @@ export class AppComponent {
     XLSX.writeFile(wb, nombre, { compression: true });
   }
 
-  rpDescargarExcel(): void {
+  // Excel editable con el formato "Relación de maquinaria y equipo de construcción" (RME)
+  async rpDescargarExcel(): Promise<void> {
     const D = this.rpDatos;
     if (!D?.lista?.length || this.rp.generando) return;
+    this.rp.generando = true;
     try {
-      const conUsuario = this.rp.conUsuario !== false;
-      const titulo = 'Inventario de ' + (D.multi ? 'bienes por categoría' : (D.cat?.nombreT || 'bienes'));
-      const sub = (D.multi ? D.catsTexto + ' · ' : '') + D.filtrosTexto;
-      const catsPorId = new Map<any, any>(this.rpCategorias.map(c => [c.id, c]));
-      const enc = ['No.', 'Categoría', 'Tipo de equipo', 'Clave', 'Artículo', 'Características', 'Marca', 'Modelo', 'No. de serie',
-        ...(conUsuario ? ['Usuario directo', 'Responsable de área'] : []), 'Sede', 'Ubicación', 'Estado físico', 'Asignación', 'Piezas', 'Fecha de alta'];
-      const anchos = [6, 30, 18, 18, 34, 40, 16, 18, 22, ...(conUsuario ? [30, 30] : []), 18, 24, 14, 14, 8, 13];
-      const filas = D.lista.map((b: any, i: number) => [
-        i + 1, catsPorId.get(b.id_clasificacion ?? 0)?.nombreT || 'Sin clasificación', this.rpTipoDe(b).n, b.clave || '', b.articulo || '',
-        b.caracteristicas || '', b.marca || '', b.modelo || '', b.numero_serie || '',
-        ...(conUsuario ? [b.usuario_directo ? this.titulo(b.usuario_directo) : '', b.responsable ? this.titulo(b.responsable) : ''] : []),
-        b.sede ? this.titulo(b.sede) : '', b.ubicacion ? this.titulo(b.ubicacion) : '', this.rpEstadoTexto(b),
-        this.rpAsignado(b) ? 'Asignado' : 'Sin asignar', Number(b.cantidad_piezas || 1), this.xlsFecha(b.fecha_alta)
-      ]);
-      // Conteos para el resumen
-      const porTipo = new Map<string, { cat: string; n: string; total: number; piezas: number }>();
-      for (const b of D.lista) {
-        const cat = catsPorId.get(b.id_clasificacion ?? 0)?.nombreT || 'Sin clasificación', t = this.rpTipoDe(b), k = cat + '|' + t.k;
-        const x = porTipo.get(k) || { cat, n: t.n, total: 0, piezas: 0 };
-        x.total++; x.piezas += Number(b.cantidad_piezas || 1); porTipo.set(k, x);
+      const mod: any = await import('exceljs');
+      const ExcelJS = mod.default ?? mod;
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'DOZZER';
+      const ws = wb.addWorksheet('Relación', {
+        pageSetup: { orientation: 'landscape', paperSize: 1, fitToPage: true, fitToWidth: 1, fitToHeight: 0,
+                     margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 }, printTitlesRow: '1:10' },
+        views: [{ state: 'frozen', ySplit: 10, showGridLines: false }]
+      });
+      ws.columns = [16, 48, 11, 17, 22, 18, 13, 22].map(w => ({ width: w }));
+      const fino = { style: 'thin', color: { argb: 'FF000000' } };
+      const borde = { top: fino, left: fino, bottom: fino, right: fino };
+      const fuente = (o: any = {}) => ({ name: 'Arial', size: 9, ...o });
+      const celda = (ref: string, v: any, o: any = {}) => {
+        const c = ws.getCell(ref);
+        c.value = v; c.font = fuente(o.font); c.alignment = { vertical: 'middle', wrapText: true, ...(o.alignment || {}) };
+        if (o.border) c.border = borde;
+        if (o.fill) c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.fill } };
+        return c;
+      };
+      const etiqueta = (ref: string, t: string) => celda(ref, t, { font: { bold: true }, alignment: { horizontal: 'right' } });
+
+      // Encabezado (los datos del concurso y la obra quedan en blanco para llenarlos)
+      ws.mergeCells('A1:F1');
+      celda('A1', 'DOZZER CONSTRUCCIÓN Y ASESORÍA, S.A. DE C.V.', { font: { bold: true, size: 10 } });
+      ws.getRow(1).height = 30;
+      etiqueta('A2', 'Cliente:'); ws.mergeCells('B2:F2'); celda('B2', '');
+      ws.getRow(2).height = 26;
+      etiqueta('A3', 'Concurso No:'); ws.mergeCells('B3:C3'); celda('B3', '');
+      etiqueta('D3', 'Fecha:'); celda('E3', new Date(), { alignment: { horizontal: 'left' } }); ws.getCell('E3').numFmt = 'dd/mm/yyyy';
+      etiqueta('F3', 'Duración:'); ws.mergeCells('G3:H3'); celda('G3', '');
+      etiqueta('A4', 'Obra:'); ws.mergeCells('B4:F4'); celda('B4', '', { alignment: { vertical: 'top' } });
+      ws.getRow(4).height = 42;
+      ws.mergeCells('G4:H4'); celda('G4', 'DOCUMENTO\nFORMATO RME', { font: { bold: true }, alignment: { horizontal: 'center' } });
+      etiqueta('A5', 'Lugar:'); ws.mergeCells('B5:C5'); celda('B5', '');
+      etiqueta('D5', 'Inicio obra:'); celda('E5', '');
+      etiqueta('F5', 'Fin obra:'); ws.mergeCells('G5:H5'); celda('G5', '');
+      etiqueta('A6', 'Ciudad:'); ws.mergeCells('B6:C6'); celda('B6', '');
+      // Marco del encabezado
+      for (let r = 1; r <= 6; r++) {
+        ws.getCell('A' + r).border = { ...(ws.getCell('A' + r).border || {}), left: { style: 'medium' }, ...(r === 1 ? { top: { style: 'medium' } } : {}), ...(r === 6 ? { bottom: { style: 'medium' } } : {}) };
+        ws.getCell('H' + r).border = { ...(ws.getCell('H' + r).border || {}), right: { style: 'medium' }, ...(r === 1 ? { top: { style: 'medium' } } : {}), ...(r === 6 ? { bottom: { style: 'medium' } } : {}) };
       }
-      const tablaCats = D.cats.map((c: any) => [c.nombreT, D.porCat.get(c.id)?.total || 0, D.porCat.get(c.id)?.piezas || 0]).filter((r: any[]) => r[1] > 0);
-      const resumen = this.xlsResumen(titulo, sub, [
-        ['Bienes', D.lista.length], ['Piezas', D.piezas], ['En buen estado (%)', D.pctBuenos], ['Asignados', D.asignados],
-        ['Categorías', D.cats.length], ['Tipos de equipo', D.tiposLista]
-      ], [
-        { t: 'Por categoría', enc: ['Categoría', 'Bienes', 'Piezas'], filas: tablaCats },
-        { t: 'Por tipo de equipo', enc: ['Tipo de equipo', 'Bienes', 'Piezas', 'Categoría'],
-          filas: [...porTipo.values()].sort((a, b) => a.cat.localeCompare(b.cat, 'es') || b.total - a.total).map(x => [x.n, x.total, x.piezas, x.cat]) }
-      ]);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, this.xlsHoja(titulo, sub, enc, filas, anchos), 'Inventario');
-      XLSX.utils.book_append_sheet(wb, resumen, 'Resumen');
+      for (const col of ['B', 'C', 'D', 'E', 'F', 'G']) {
+        ws.getCell(col + '1').border = { ...(ws.getCell(col + '1').border || {}), top: { style: 'medium' } };
+        ws.getCell(col + '6').border = { ...(ws.getCell(col + '6').border || {}), bottom: { style: 'medium' } };
+      }
+      const logo = await this.cargarLogo();
+      if (logo) {
+        try {
+          const id = wb.addImage({ base64: logo, extension: 'png' });
+          ws.addImage(id, { tl: { col: 6.15, row: 0.15 }, ext: { width: 190, height: 49 } });
+        } catch { /* sin logo */ }
+      }
+
+      ws.mergeCells('A8:H8');
+      celda('A8', 'RELACIÓN DE MAQUINARIA Y EQUIPO DE CONSTRUCCIÓN', { font: { bold: true, size: 11 }, alignment: { horizontal: 'center' } });
+      ws.getRow(8).height = 22;
+
+      const enc = ['Clasificación\nCodificación', 'NOMBRE DE LA MAQUINARIA Y EQUIPO\nDE CONSTRUCCIÓN', 'DE SU\nPROPIEDAD',
+        'ARRENDADA CON O\nSIN OPCIÓN A\nCOMPRA', 'UBICACIÓN FISICA ACTUAL', 'NÚMERO DE\nSERIE\nY\nMODELO', 'USOS ACTUALES',
+        'FECHA DE DISPONIBILIDAD\nEN EL SITIO DE LOS\nTRABAJOS, CONFORME AL\nPROGRAMA PRESENTADO'];
+      const fila10 = ws.getRow(10);
+      enc.forEach((t, k) => {
+        const c = fila10.getCell(k + 1);
+        c.value = t; c.font = fuente({ bold: true, size: 8 }); c.border = borde;
+        c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F2F2' } };
+      });
+      fila10.height = 62;
+
+      // Datos: de su propiedad / propio quedan como "SI" / "PROPIO" y se pueden cambiar
+      const hoy = Date.now();
+      const usos = (f: any) => {
+        const d = this.xlsFecha(f);
+        if (!d) return '';
+        const n = Math.max(0, Math.floor((hoy - d.getTime()) / (365.25 * 864e5)));
+        return n + (n === 1 ? ' AÑO' : ' AÑOS');
+      };
+      let r = 11;
+      for (const b of D.lista) {
+        const nombre = [b.articulo, b.caracteristicas].filter(this.rpHay).join(', ');
+        const serieModelo = [b.modelo, b.numero_serie ? 'S/N ' + b.numero_serie : ''].filter(this.rpHay).join('\n');
+        const ubic = String(b.sede || b.ubicacion || '').toUpperCase();
+        const vals = [b.clave || '', nombre, 'SI', 'PROPIO', ubic, serieModelo, usos(b.fecha_alta), ''];
+        const fila = ws.getRow(r);
+        vals.forEach((v, k) => {
+          const c = fila.getCell(k + 1);
+          c.value = v; c.font = fuente({ size: 8 }); c.border = borde;
+          c.alignment = { vertical: 'middle', wrapText: true, horizontal: k === 1 ? 'justify' : k === 0 ? 'left' : 'center' };
+        });
+        fila.getCell(8).numFmt = 'dd/mm/yyyy';
+        fila.height = Math.max(30, Math.ceil(nombre.length / 48) * 11 + 8);
+        r++;
+      }
+      // Total
+      const total = ws.getRow(r);
+      for (let k = 1; k <= 8; k++) { const c = total.getCell(k); c.border = borde; c.font = fuente({ bold: true, size: 8 }); c.alignment = { vertical: 'middle', horizontal: 'center' }; }
+      total.getCell(2).value = 'TOTAL EQUIPO Y HERRAMIENTA'; total.getCell(2).alignment = { vertical: 'middle', horizontal: 'left' };
+      total.getCell(3).value = { formula: 'COUNTA(A11:A' + (r - 1) + ')', result: D.lista.length };
+      total.height = 18;
+      // Firma (se llena en el archivo)
+      const rf = r + 4;
+      ws.mergeCells('C' + rf + ':F' + rf);
+      const fir = ws.getCell('C' + rf);
+      fir.value = 'Nombre, cargo y firma';
+      fir.font = fuente({ size: 8, italic: true, color: { argb: 'FF666666' } });
+      fir.alignment = { horizontal: 'center' };
+      fir.border = { top: { style: 'thin' } };
+      ['D', 'E', 'F'].forEach(c => ws.getCell(c + rf).border = { top: { style: 'thin' } });
+
+      const buf = await wb.xlsx.writeBuffer();
       const nombreCat = D.multi ? 'categorias' : this.norm(D.cat?.nombre || 'inventario').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      this.xlsGuardar(wb, 'DOZZER-inventario-' + nombreCat + '-' + new Date().toISOString().slice(0, 10) + '.xlsx');
-      this.notificar('exito', 'Excel listo', D.lista.length + ' bienes en el archivo.', 2500);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      a.download = 'DOZZER-relacion-' + nombreCat + '-' + new Date().toISOString().slice(0, 10) + '.xlsx';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      this.notificar('exito', 'Excel listo', D.lista.length + ' bienes en la relación. Llena los datos de la obra en el encabezado.', 3500);
     } catch {
       this.notificar('error', 'No se pudo generar el Excel', 'Inténtalo de nuevo.', 4000);
-    }
+    } finally { this.rp.generando = false; }
   }
 
   rfDescargarExcel(): void {
