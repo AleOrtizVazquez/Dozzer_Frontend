@@ -2322,15 +2322,21 @@ export class VehiculosComponent {
             <div class="rp-vacio rp-caja" *ngIf="app.bienesCargando && !app.bienes.length">Cargando inventario…</div>
 
             <ng-container *ngIf="app.bienes.length">
-              <!-- Categorías -->
+              <!-- Categorías (una o varias: todo sale en un solo PDF) -->
+              <div class="rp-cats-tit">
+                <span>Elige una o varias categorías <small>· todo lo que elijas sale en un solo PDF</small></span>
+                <button class="rp-link" (click)="app.rpTodas()">{{ app.rp.cats.length === app.rpCategorias.length ? 'Quitar todas' : 'Seleccionar todas' }}</button>
+              </div>
               <div class="rp-cats">
-                <button *ngFor="let c of app.rpCategorias" class="rp-cat" [class.on]="app.rp.cls===c.id" [class.destacada]="c.destacada" [style.--c]="c.color" (click)="app.rpElegir(c.id)">
+                <button *ngFor="let c of app.rpCategorias" class="rp-cat" [class.on]="app.rp.cats.includes(c.id)" [class.destacada]="c.destacada" [style.--c]="c.color" (click)="app.rpElegir(c.id)">
                   <span class="rp-cat-ico"><ico [n]="c.ico"></ico></span>
                   <span class="rp-cat-txt"><strong>{{ c.nombreT }}</strong><small>{{ c.total | number }} {{ c.total === 1 ? 'bien' : 'bienes' }} · {{ c.piezas | number }} pzas</small></span>
+                  <span class="rp-cat-check"><ico n="check"></ico></span>
                 </button>
               </div>
+              <div class="rp-vacio rp-caja" *ngIf="!app.rp.cats.length">Toca una o varias categorías para ver su inventario.</div>
 
-              <ng-container *ngIf="app.rpDatos as D">
+              <ng-container *ngIf="app.rp.cats.length && app.rpDatos as D">
                 <!-- Resumen -->
                 <div class="rp-hero" [style.--c]="D.cat?.color">
                   <div class="rp-hero-top">
@@ -2356,7 +2362,7 @@ export class VehiculosComponent {
                     <div><b>{{ D.piezas | number }}</b><span>piezas</span></div>
                     <div><b>{{ D.pctBuenos }}%</b><span>en buen estado</span></div>
                     <div><b>{{ D.asignados | number }}</b><span>asignados</span></div>
-                    <div><b>{{ D.tiposLista }}</b><span>tipos de equipo</span></div>
+                    <div><b>{{ D.multi ? D.cats.length : D.tiposLista }}</b><span>{{ D.multi ? 'categorías' : 'tipos de equipo' }}</span></div>
                   </div>
                   <div class="rp-barra" *ngIf="D.barra.length">
                     <span *ngFor="let t of D.barra" [style.flex]="t.total" [style.background]="t.color" [title]="t.n + ': ' + t.total"></span>
@@ -2400,6 +2406,7 @@ export class VehiculosComponent {
                 <div class="rp-lista">
                   <div class="rp-vacio" *ngIf="!D.lista.length">No hay bienes con estos filtros.</div>
                   <ng-container *ngFor="let g of D.grupos">
+                    <div class="rp-grupo-cat" *ngIf="g.cat" [style.--c]="g.cat.color"><ico [n]="g.cat.ico"></ico><span>{{ g.cat.nombreT }}</span><b>{{ g.cat.enLista | number }}</b></div>
                     <div class="rp-grupo"><span>{{ g.n }}</span><b>{{ g.items.length }}</b></div>
                     <div class="rp-item" *ngFor="let b of g.items">
                       <span class="rp-foto">
@@ -2625,6 +2632,15 @@ export class VehiculosComponent {
       .rf-item{grid-template-columns:78px minmax(0,1fr) 50px}
       .rf-ind{display:none}
     }
+    .rp-cats-tit{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;font-weight:800;color:#25364c;margin:2px 0 8px;flex-wrap:wrap}
+    .rp-cats-tit small{font-weight:600;color:#6b7a8d}
+    .rp-cat{position:relative}
+    .rp-cat-check{position:absolute;top:8px;right:8px;width:20px;height:20px;border-radius:50%;border:1.5px solid #d3dae4;background:#fff;display:grid;place-items:center;color:transparent;transition:all .15s}
+    .rp-cat-check ico{width:13px;height:13px;display:block}
+    .rp-cat.on .rp-cat-check{background:var(--c);border-color:var(--c);color:#fff}
+    .rp-grupo-cat{--c:#2d6cdf;display:flex;align-items:center;gap:8px;padding:11px 16px;background:var(--c);color:#fff;font-size:13.5px;font-weight:800;position:sticky;top:0;z-index:2}
+    .rp-grupo-cat ico{width:18px;height:18px;display:block}
+    .rp-grupo-cat b{margin-left:auto;background:#ffffff33;border-radius:999px;padding:1px 9px;font-size:12px}
     .rp-pdf-caja{display:flex;flex-direction:column;align-items:stretch;gap:8px}
     .rp-opcion{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#cfd9e6;cursor:pointer;user-select:none}
     .rp-opcion input{display:none}
@@ -17947,7 +17963,7 @@ export class AppComponent {
   // =========================
   // REPORTE POR CATEGORÍA
   // =========================
-  rp: any = { cls: null, tipos: [] as string[], sede: '', estado: '', asig: '', q: '', verTipos: false, limite: 150, generando: false, conUsuario: true };
+  rp: any = { cats: [] as any[], tipos: [] as string[], sede: '', estado: '', asig: '', q: '', verTipos: false, limite: 150, generando: false, conUsuario: true };
   private rpCatsMemo: { ref: any; v: any[] } | null = null;
   private rpMemo: { ref: any; k: string; v: any } | null = null;
   private readonly rpPaleta = ['#2d6cdf', '#e08a1e', '#21a179', '#8e5bd6', '#d6455d', '#1fa2c4', '#c9a227', '#5b6b80'];
@@ -17956,7 +17972,7 @@ export class AppComponent {
 
   rpEntrar(): void {
     if (!this.bienes.length) this.loadBienes();
-    if (this.rp.cls === null && this.rpCategorias.length) this.rp.cls = this.rpCategorias[0].id;
+    if (!this.rp.cats.length && !this.rp.tocado && this.rpCategorias.length) this.rp.cats = [this.rpCategorias[0].id];
   }
 
   private rpMeta(nombre: any): { ico: string; color: string; destacada: boolean } {
@@ -17986,13 +18002,20 @@ export class AppComponent {
     const orden = (g: any) => /comput/.test(this.norm(g.nombre)) ? 0 : /maquin|topograf/.test(this.norm(g.nombre)) ? 1 : g.id === 0 ? 9 : 2;
     const v = [...m.values()].sort((a, b) => orden(a) - orden(b) || b.total - a.total);
     this.rpCatsMemo = { ref: this.bienes, v };
-    if (this.rp.cls === null && v.length) this.rp.cls = v[0].id;
+    if (!this.rp.cats.length && !this.rp.tocado && v.length) this.rp.cats = [v[0].id];
     return v;
   }
 
+  // Varias categorías a la vez: todas salen en el mismo PDF
   rpElegir(id: any): void {
-    if (this.rp.cls === id) return;
-    Object.assign(this.rp, { cls: id, tipos: [], sede: '', estado: '', asig: '', q: '', verTipos: false, limite: 150 });
+    const c: any[] = this.rp.cats;
+    const cats = c.includes(id) ? c.filter(x => x !== id) : [...c, id];
+    Object.assign(this.rp, { cats, tipos: [], verTipos: false, limite: 150, tocado: true });
+  }
+
+  rpTodas(): void {
+    const todas = this.rp.cats.length === this.rpCategorias.length;
+    Object.assign(this.rp, { cats: todas ? [] : this.rpCategorias.map(c => c.id), tipos: [], verTipos: false, limite: 150, tocado: true });
   }
 
   rpTipo(k: string): void {
@@ -18018,10 +18041,19 @@ export class AppComponent {
 
   get rpDatos(): any {
     const R = this.rp;
-    const k = [R.cls, R.tipos.join('|'), R.sede, R.estado, R.asig, R.q, R.limite].join('¦');
+    const k = [R.cats.join('|'), R.tipos.join('|'), R.sede, R.estado, R.asig, R.q, R.limite].join('¦');
     if (this.rpMemo && this.rpMemo.ref === this.bienes && this.rpMemo.k === k) return this.rpMemo.v;
-    const cat = this.rpCategorias.find(c => c.id === R.cls) || null;
-    const base = this.bienes.filter(b => b.activo !== false && (b.id_clasificacion ?? 0) === R.cls);
+    const todasCats = this.rpCategorias;
+    const cats = todasCats.filter(c => R.cats.includes(c.id));
+    const multi = cats.length > 1;
+    const ordenCat = new Map<any, number>(todasCats.map((c, i) => [c.id, i]));
+    const catDe = (b: any) => todasCats[ordenCat.get(b.id_clasificacion ?? 0) ?? 0];
+    const cat = !multi ? (cats[0] || null) : {
+      id: '*', ico: 'layers', color: '#2d6cdf', destacada: false, nombre: 'BIENES POR CATEGORÍA',
+      nombreT: cats.length === todasCats.length ? 'Todas las categorías' : cats.map(c => c.nombreT).join(' + ')
+    };
+    const enCats = new Set<any>(R.cats);
+    const base = this.bienes.filter(b => b.activo !== false && enCats.has(b.id_clasificacion ?? 0));
     const q = this.norm(R.q);
     const partes = q ? q.split(' ') : [];
     const pre = base.filter(b =>
@@ -18039,22 +18071,37 @@ export class AppComponent {
     tipos.forEach((t, i) => t.color = this.rpPaleta[Math.min(i, this.rpPaleta.length - 1)]);
     const sel = new Set<string>(R.tipos);
     const lista = pre.filter(b => !sel.size || sel.has(this.rpTipoDe(b).k)).sort((a, b) =>
+      (ordenCat.get(a.id_clasificacion ?? 0) ?? 0) - (ordenCat.get(b.id_clasificacion ?? 0) ?? 0) ||
       this.rpTipoDe(a).n.localeCompare(this.rpTipoDe(b).n, 'es') ||
       String(a.articulo || '').localeCompare(String(b.articulo || ''), 'es') ||
       String(a.clave || '').localeCompare(String(b.clave || ''), 'es', { numeric: true }));
-    // Grupos por tipo (solo lo que se ve en pantalla)
+    // Cuántos de cada categoría quedaron con los filtros
+    const porCat = new Map<any, { total: number; piezas: number }>();
+    for (const b of lista) {
+      const id = b.id_clasificacion ?? 0, x = porCat.get(id) || { total: 0, piezas: 0 };
+      x.total++; x.piezas += Number(b.cantidad_piezas || 1); porCat.set(id, x);
+    }
+    // Grupos por categoría y tipo (solo lo que se ve en pantalla)
     const grupos: any[] = [];
+    let catAnt: any = undefined;
     for (const b of lista.slice(0, R.limite)) {
-      const t = this.rpTipoDe(b);
+      const t = this.rpTipoDe(b), c = catDe(b), gk = c.id + '|' + t.k;
       let g = grupos[grupos.length - 1];
-      if (!g || g.k !== t.k) { g = { k: t.k, n: t.n, items: [] }; grupos.push(g); }
+      if (!g || g.k !== gk) {
+        g = { k: gk, n: t.n, items: [], cat: multi && c.id !== catAnt ? { ...c, enLista: porCat.get(c.id)?.total || 0 } : null };
+        catAnt = c.id; grupos.push(g);
+      }
       g.items.push(b);
     }
     const piezas = lista.reduce((n, b) => n + Number(b.cantidad_piezas || 1), 0);
     const buenos = lista.filter(b => this.rpEstadoClase(b) === 'bueno').length;
     const enLista = new Map<string, number>();
     for (const b of lista) { const t = this.rpTipoDe(b); enLista.set(t.k, (enLista.get(t.k) || 0) + 1); }
-    const barraTodos = tipos.filter(t => enLista.has(t.k)).map(t => ({ ...t, total: enLista.get(t.k) || 0 }));
+    const barraTodos = multi
+      ? cats.filter(c => porCat.has(c.id)).map(c => ({ k: String(c.id), n: c.nombreT, color: c.color, total: porCat.get(c.id)?.total || 0 }))
+      : tipos.filter(t => enLista.has(t.k)).map(t => ({ ...t, total: enLista.get(t.k) || 0 }));
+    // Si dos categorías comparten color, se usa la paleta para distinguirlas
+    if (multi && new Set(barraTodos.map(t => t.color)).size < barraTodos.length) barraTodos.forEach((t, i) => t.color = this.rpPaleta[i % this.rpPaleta.length]);
     const barra = barraTodos.slice(0, 7);
     if (barraTodos.length > 7) barra.push({ k: '+', n: 'Otros', total: barraTodos.slice(7).reduce((n, t) => n + t.total, 0), color: '#94a3b8' });
     const sedes = [...new Set(base.map(b => b.sede ? this.titulo(b.sede) : 'Sin sede'))].sort((a, b) => a.localeCompare(b, 'es'));
@@ -18068,7 +18115,8 @@ export class AppComponent {
     if (R.asig) filtros.push(R.asig === 'ASIGNADO' ? 'Solo asignados' : 'Solo sin asignar');
     if (R.q) filtros.push('Búsqueda "' + R.q + '"');
     const v = {
-      cat, lista, grupos, tipos, barra, sedes, estados, piezas, totalPre: pre.length,
+      cat, cats, multi, porCat, lista, grupos, tipos, barra, sedes, estados, piezas, totalPre: pre.length,
+      catsTexto: cats.map(c => c.nombreT).join(', '),
       asignados: lista.filter(b => this.rpAsignado(b)).length,
       pctBuenos: lista.length ? Math.round(buenos / lista.length * 100) : 0,
       tiposLista: enLista.size,
@@ -18084,7 +18132,7 @@ export class AppComponent {
     this.rp.generando = true;
     try {
       const blob = await this.rpCrearPdf(D);
-      const nombreCat = this.norm(D.cat?.nombre || 'inventario').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const nombreCat = D.multi ? 'categorias' : this.norm(D.cat?.nombre || 'inventario').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'DOZZER-inventario-' + nombreCat + '-' + new Date().toISOString().slice(0, 10) + '.pdf';
@@ -18113,6 +18161,7 @@ export class AppComponent {
     };
     const logo = await this.cargarLogo();
     const titulo = 'INVENTARIO DE ' + String(D.cat?.nombre || 'BIENES').toUpperCase();
+    const subtitulo = D.multi ? D.catsTexto + ' · ' + D.filtrosTexto : D.filtrosTexto;
     const ahora = new Date();
     const sello = ahora.toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' }) + ', ' +
       ahora.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' h';
@@ -18122,7 +18171,7 @@ export class AppComponent {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(primera ? 15 : 12); doc.setTextColor(...NAVY);
       doc.text(ajustar(titulo, 180), R, primera ? 17 : 16, { align: 'right' });
       doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
-      doc.text(ajustar(D.filtrosTexto, 180), R, primera ? 22.5 : 21.5, { align: 'right' });
+      doc.text(ajustar(subtitulo, 190), R, primera ? 22.5 : 21.5, { align: 'right' });
       doc.setDrawColor(...NAVY); doc.setLineWidth(0.8); doc.line(X, 26, R, 26);
       doc.setDrawColor(...ACENTO); doc.line(R - 40, 26, R, 26);
     };
@@ -18147,7 +18196,7 @@ export class AppComponent {
     const cajas: [string, string][] = [
       ['BIENES', D.lista.length.toLocaleString('es-MX')], ['PIEZAS', D.piezas.toLocaleString('es-MX')],
       ['EN BUEN ESTADO', D.pctBuenos + '%'], ['ASIGNADOS', D.asignados.toLocaleString('es-MX')],
-      ['TIPOS DE EQUIPO', String(D.tiposLista)], ['FECHA DE CORTE', ahora.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })]
+      D.multi ? ['CATEGORÍAS', String(D.cats.length)] : ['TIPOS DE EQUIPO', String(D.tiposLista)], ['FECHA DE CORTE', ahora.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })]
     ];
     const cw = (W - 5 * 3) / 6;
     cajas.forEach(([l, v], i) => {
@@ -18162,7 +18211,7 @@ export class AppComponent {
     // Composición por tipo: barra apilada + leyenda
     if (D.barra.length) {
       doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
-      doc.text('COMPOSICIÓN POR TIPO DE EQUIPO', X, y);
+      doc.text(D.multi ? 'COMPOSICIÓN POR CATEGORÍA' : 'COMPOSICIÓN POR TIPO DE EQUIPO', X, y);
       y += 3;
       const total = D.barra.reduce((n: number, t: any) => n + t.total, 0) || 1;
       let bx = X;
@@ -18191,21 +18240,37 @@ export class AppComponent {
     y = cabecera(y);
     const filaH = 8.2;
     const nuevaPagina = () => { doc.addPage('letter', 'landscape'); encabezado(false); return cabecera(31); };
-    let n = 0, tipoActual = '', zebra = false;
+    let n = 0, tipoActual = '', catActual: any = undefined, zebra = false, acento: RGB = ACENTO;
+    const colorCat = new Map<string, string>(D.barra.map((t: any) => [t.k, t.color]));
+    const catsPorId = new Map<any, any>(this.rpCategorias.map(c => [c.id, c]));
     const porTipo = new Map<string, number>();
-    for (const b of D.lista) { const k = this.rpTipoDe(b).k; porTipo.set(k, (porTipo.get(k) || 0) + 1); }
+    const llaveTipo = (b: any) => (b.id_clasificacion ?? 0) + '|' + this.rpTipoDe(b).k;
+    for (const b of D.lista) { const k = llaveTipo(b); porTipo.set(k, (porTipo.get(k) || 0) + 1); }
     for (const b of D.lista) {
-      const t = this.rpTipoDe(b);
-      if (t.k !== tipoActual) {
+      const t = this.rpTipoDe(b), idCat = b.id_clasificacion ?? 0;
+      // Encabezado de cada categoría (solo cuando hay varias)
+      if (D.multi && idCat !== catActual) {
+        const c = catsPorId.get(idCat), cuenta = D.porCat.get(idCat) || { total: 0, piezas: 0 };
+        acento = hex(colorCat.get(String(idCat)) || c?.color || '#2d6cdf');
+        if (y + 9 + 6.5 + filaH > PIE - 4) y = nuevaPagina();
+        else if (catActual !== undefined) y += 3;
+        doc.setFillColor(...acento); doc.roundedRect(X, y, W, 8.5, 1.2, 1.2, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(255, 255, 255);
+        doc.text(ajustar(String(c?.nombre || 'Sin clasificación').toUpperCase(), 180), X + 4, y + 5.8);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8);
+        doc.text(cuenta.total.toLocaleString('es-MX') + (cuenta.total === 1 ? ' bien' : ' bienes') + ' · ' + cuenta.piezas.toLocaleString('es-MX') + ' piezas', R - 4, y + 5.8, { align: 'right' });
+        y += 8.5; catActual = idCat; tipoActual = '';
+      }
+      if (llaveTipo(b) !== tipoActual) {
         if (y + 7 + filaH > PIE - 4) y = nuevaPagina();
-        doc.setFillColor(...tinte(ACENTO, 0.86)); doc.rect(X, y, W, 6.5, 'F');
-        doc.setFillColor(...ACENTO); doc.rect(X, y, 1.4, 6.5, 'F');
+        doc.setFillColor(...tinte(acento, 0.86)); doc.rect(X, y, W, 6.5, 'F');
+        doc.setFillColor(...acento); doc.rect(X, y, 1.4, 6.5, 'F');
         doc.setFont('helvetica', 'bold'); doc.setFontSize(7.8); doc.setTextColor(...NAVY);
         doc.text(t.n.toUpperCase(), X + 4, y + 4.4);
         doc.setFont('helvetica', 'normal'); doc.setTextColor(...GRIS);
-        const cuenta = porTipo.get(t.k) || 0;
+        const cuenta = porTipo.get(llaveTipo(b)) || 0;
         doc.text(cuenta + (cuenta === 1 ? ' bien' : ' bienes'), R - 3, y + 4.4, { align: 'right' });
-        y += 6.5; tipoActual = t.k; zebra = false;
+        y += 6.5; tipoActual = llaveTipo(b); zebra = false;
       }
       if (y + filaH > PIE - 4) y = nuevaPagina();
       if (zebra) { doc.setFillColor(...CLARO); doc.rect(X, y, W, filaH, 'F'); }
