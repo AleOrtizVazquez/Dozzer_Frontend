@@ -2310,7 +2310,7 @@ export class VehiculosComponent {
             <div class="rp-head">
               <div>
                 <h1>Reporte por categoría</h1>
-                <p>Todo lo que tenemos de cada categoría. Filtra por tipo de equipo y descárgalo en PDF.</p>
+                <p>Todo lo que tenemos de cada categoría. Filtra por tipo de equipo y descárgalo en Excel o PDF.</p>
               </div>
               <button class="rp-btn" [disabled]="app.bienesCargando" (click)="app.loadBienes()">⟳ {{ app.bienesCargando ? 'Actualizando…' : 'Actualizar' }}</button>
             </div>
@@ -2349,6 +2349,9 @@ export class VehiculosComponent {
                     <div class="rp-pdf-caja">
                       <button class="rp-pdf" [disabled]="app.rp.generando || !D.lista.length" (click)="app.rpDescargarPdf()">
                         <ico n="download"></ico><span>{{ app.rp.generando ? 'Generando…' : 'Descargar PDF' }}</span>
+                      </button>
+                      <button class="rp-xls" [disabled]="app.rp.generando || !D.lista.length" (click)="app.rpDescargarExcel()">
+                        <ico n="table"></ico><span>Descargar Excel</span>
                       </button>
                       <label class="rp-opcion" [class.on]="app.rp.conUsuario">
                         <input type="checkbox" [(ngModel)]="app.rp.conUsuario">
@@ -2437,7 +2440,7 @@ export class VehiculosComponent {
             <div class="rp-head">
               <div>
                 <h1>Reporte de la flota</h1>
-                <p>Todas las unidades con su seguro, verificación, tenencia y servicio. Filtra y descárgalo en PDF.</p>
+                <p>Todas las unidades con su seguro, verificación, tenencia y servicio. Filtra y descárgalo en Excel o PDF.</p>
               </div>
               <button class="rp-btn" [disabled]="app.vhCargando" (click)="app.cargarFlota()">⟳ {{ app.vhCargando ? 'Actualizando…' : 'Actualizar' }}</button>
             </div>
@@ -2454,9 +2457,14 @@ export class VehiculosComponent {
                       <h2>Parque vehicular</h2>
                       <span class="rp-hero-filtros">{{ D.filtrosTexto }}</span>
                     </div>
-                    <button class="rp-pdf" [disabled]="app.rf.generando || !D.lista.length" (click)="app.rfDescargarPdf()">
-                      <ico n="download"></ico><span>{{ app.rf.generando ? 'Generando…' : 'Descargar PDF' }}</span>
-                    </button>
+                    <div class="rp-pdf-caja">
+                      <button class="rp-pdf" [disabled]="app.rf.generando || !D.lista.length" (click)="app.rfDescargarPdf()">
+                        <ico n="download"></ico><span>{{ app.rf.generando ? 'Generando…' : 'Descargar PDF' }}</span>
+                      </button>
+                      <button class="rp-xls" [disabled]="app.rf.generando || !D.lista.length" (click)="app.rfDescargarExcel()">
+                        <ico n="table"></ico><span>Descargar Excel</span>
+                      </button>
+                    </div>
                   </div>
                   <div class="rp-stats">
                     <div><b>{{ D.lista.length | number }}</b><span>unidades</span></div>
@@ -2641,6 +2649,10 @@ export class VehiculosComponent {
     .rp-grupo-cat{--c:#2d6cdf;display:flex;align-items:center;gap:8px;padding:11px 16px;background:var(--c);color:#fff;font-size:13.5px;font-weight:800;position:sticky;top:0;z-index:2}
     .rp-grupo-cat ico{width:18px;height:18px;display:block}
     .rp-grupo-cat b{margin-left:auto;background:#ffffff33;border-radius:999px;padding:1px 9px;font-size:12px}
+    .rp-xls{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#ffffff14;color:#fff;border:1.5px solid #ffffff55;border-radius:14px;padding:10px 18px;font-weight:800;font-size:14px;font-family:inherit;cursor:pointer;transition:background .15s}
+    .rp-xls ico{width:18px;height:18px;display:block;color:#7ee2a8}
+    .rp-xls:hover:not(:disabled){background:#ffffff26}
+    .rp-xls:disabled{opacity:.5;cursor:default}
     .rp-pdf-caja{display:flex;flex-direction:column;align-items:stretch;gap:8px}
     .rp-opcion{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:#cfd9e6;cursor:pointer;user-select:none}
     .rp-opcion input{display:none}
@@ -18602,6 +18614,143 @@ export class AppComponent {
       doc.text('Página ' + i + ' de ' + paginas, R, PIE + 4.5, { align: 'right' });
     }
     return doc.output('blob');
+  }
+
+  // =========================
+  // EXCEL DE LOS REPORTES (bienes y flota)
+  // =========================
+  private xlsFecha(f: any): Date | null {
+    const m = String(f || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null;
+  }
+
+  // Hoja con encabezado de la empresa, título y tabla con filtros
+  private xlsHoja(titulo: string, subtitulo: string, enc: string[], filas: any[][], anchos: number[]): XLSX.WorkSheet {
+    const ahora = new Date();
+    const sello = ahora.toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' }) + ', ' +
+      ahora.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' h';
+    const aoa: any[][] = [
+      ['DOZZER Construcción y Asesoría S.A. de C.V.'],
+      [titulo],
+      [subtitulo + '  ·  Generado el ' + sello],
+      [],
+      enc,
+      ...filas
+    ];
+    const ws = XLSX.utils.aoa_to_sheet(aoa, { cellDates: true, dateNF: 'dd/mm/yyyy' });
+    ws['!cols'] = anchos.map(w => ({ wch: w }));
+    if (filas.length) ws['!autofilter'] = { ref: 'A5:' + XLSX.utils.encode_col(enc.length - 1) + (5 + filas.length) };
+    const fin = Math.max(0, Math.min(enc.length - 1, 9));
+    ws['!merges'] = [0, 1, 2].map(r => ({ s: { r, c: 0 }, e: { r, c: fin } }));
+    return ws;
+  }
+
+  // Hoja de resumen: indicadores y tablas de conteo
+  private xlsResumen(titulo: string, subtitulo: string, indicadores: [string, any][], tablas: { t: string; enc: string[]; filas: any[][] }[]): XLSX.WorkSheet {
+    const filas: any[][] = indicadores.map(([k, v]) => [k, v]);
+    for (const t of tablas) {
+      if (!t.filas.length) continue;
+      filas.push([], [t.t], t.enc, ...t.filas);
+    }
+    const ws = this.xlsHoja(titulo, subtitulo, ['Indicador', 'Valor'], filas, [34, 16, 14, 14]);
+    delete ws['!autofilter'];
+    return ws;
+  }
+
+  private xlsGuardar(wb: XLSX.WorkBook, nombre: string): void {
+    XLSX.writeFile(wb, nombre, { compression: true });
+  }
+
+  rpDescargarExcel(): void {
+    const D = this.rpDatos;
+    if (!D?.lista?.length || this.rp.generando) return;
+    try {
+      const conUsuario = this.rp.conUsuario !== false;
+      const titulo = 'Inventario de ' + (D.multi ? 'bienes por categoría' : (D.cat?.nombreT || 'bienes'));
+      const sub = (D.multi ? D.catsTexto + ' · ' : '') + D.filtrosTexto;
+      const catsPorId = new Map<any, any>(this.rpCategorias.map(c => [c.id, c]));
+      const enc = ['No.', 'Categoría', 'Tipo de equipo', 'Clave', 'Artículo', 'Características', 'Marca', 'Modelo', 'No. de serie',
+        ...(conUsuario ? ['Usuario directo', 'Responsable de área'] : []), 'Sede', 'Ubicación', 'Estado físico', 'Asignación', 'Piezas', 'Fecha de alta'];
+      const anchos = [6, 30, 18, 18, 34, 40, 16, 18, 22, ...(conUsuario ? [30, 30] : []), 18, 24, 14, 14, 8, 13];
+      const filas = D.lista.map((b: any, i: number) => [
+        i + 1, catsPorId.get(b.id_clasificacion ?? 0)?.nombreT || 'Sin clasificación', this.rpTipoDe(b).n, b.clave || '', b.articulo || '',
+        b.caracteristicas || '', b.marca || '', b.modelo || '', b.numero_serie || '',
+        ...(conUsuario ? [b.usuario_directo ? this.titulo(b.usuario_directo) : '', b.responsable ? this.titulo(b.responsable) : ''] : []),
+        b.sede ? this.titulo(b.sede) : '', b.ubicacion ? this.titulo(b.ubicacion) : '', this.rpEstadoTexto(b),
+        this.rpAsignado(b) ? 'Asignado' : 'Sin asignar', Number(b.cantidad_piezas || 1), this.xlsFecha(b.fecha_alta)
+      ]);
+      // Conteos para el resumen
+      const porTipo = new Map<string, { cat: string; n: string; total: number; piezas: number }>();
+      for (const b of D.lista) {
+        const cat = catsPorId.get(b.id_clasificacion ?? 0)?.nombreT || 'Sin clasificación', t = this.rpTipoDe(b), k = cat + '|' + t.k;
+        const x = porTipo.get(k) || { cat, n: t.n, total: 0, piezas: 0 };
+        x.total++; x.piezas += Number(b.cantidad_piezas || 1); porTipo.set(k, x);
+      }
+      const tablaCats = D.cats.map((c: any) => [c.nombreT, D.porCat.get(c.id)?.total || 0, D.porCat.get(c.id)?.piezas || 0]).filter((r: any[]) => r[1] > 0);
+      const resumen = this.xlsResumen(titulo, sub, [
+        ['Bienes', D.lista.length], ['Piezas', D.piezas], ['En buen estado (%)', D.pctBuenos], ['Asignados', D.asignados],
+        ['Categorías', D.cats.length], ['Tipos de equipo', D.tiposLista]
+      ], [
+        { t: 'Por categoría', enc: ['Categoría', 'Bienes', 'Piezas'], filas: tablaCats },
+        { t: 'Por tipo de equipo', enc: ['Tipo de equipo', 'Bienes', 'Piezas', 'Categoría'],
+          filas: [...porTipo.values()].sort((a, b) => a.cat.localeCompare(b.cat, 'es') || b.total - a.total).map(x => [x.n, x.total, x.piezas, x.cat]) }
+      ]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, this.xlsHoja(titulo, sub, enc, filas, anchos), 'Inventario');
+      XLSX.utils.book_append_sheet(wb, resumen, 'Resumen');
+      const nombreCat = D.multi ? 'categorias' : this.norm(D.cat?.nombre || 'inventario').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      this.xlsGuardar(wb, 'DOZZER-inventario-' + nombreCat + '-' + new Date().toISOString().slice(0, 10) + '.xlsx');
+      this.notificar('exito', 'Excel listo', D.lista.length + ' bienes en el archivo.', 2500);
+    } catch {
+      this.notificar('error', 'No se pudo generar el Excel', 'Inténtalo de nuevo.', 4000);
+    }
+  }
+
+  rfDescargarExcel(): void {
+    const D = this.rfDatos;
+    if (!D?.lista?.length || this.rf.generando) return;
+    try {
+      const txtEstado = (e: string) => e === 'verde' ? 'Al día' : e === 'ambar' ? 'Próximo' : e === 'rojo' ? 'Vencido / atrasado' : 'Sin dato';
+      const txtSem = (e: string) => e === 'verde' ? 'Al día' : e === 'ambar' ? 'Requiere atención' : e === 'rojo' ? 'Urgente' : 'Sin dato';
+      const enc = ['No.', 'Sede', 'Placas', 'No. económico', 'Marca', 'Modelo', 'Año', 'Color', 'No. de serie', 'Responsable', 'Kilometraje',
+        'Aseguradora', 'No. de póliza', 'Vigencia del seguro', 'Seguro', 'Próxima verificación', 'Verificación', 'Holograma',
+        'Tenencia pagada', 'Tenencia', 'Servicio', 'Último Pit Stop', 'Pendientes abiertos', 'Estado', 'Salud (%)'];
+      const anchos = [6, 18, 12, 13, 14, 18, 7, 12, 22, 30, 12, 18, 18, 14, 18, 14, 18, 10, 10, 18, 34, 22, 10, 18, 9];
+      const filas = D.lista.map((v: any, i: number) => {
+        const pol = this.rfItem(v, 'poliza'), ver = this.rfItem(v, 'verificacion'), ten = this.rfItem(v, 'tenencia'),
+              srv = this.rfItem(v, 'servicio'), pit = this.rfItem(v, 'reporte');
+        return [
+          i + 1, this.rfSede(v), v.placas || '', v.numero_economico || '', v.marca ? this.titulo(v.marca) : '', v.modelo ? this.titulo(v.modelo) : '',
+          v.anio ? Number(v.anio) : '', v.color ? this.titulo(v.color) : '', v.numero_serie || '',
+          v.responsable_nombre ? this.titulo(v.responsable_nombre) : 'Sin responsable', v.km_actual ? Number(v.km_actual) : '',
+          v.aseguradora || '', v.poliza_numero || '', this.xlsFecha(v.poliza_vigencia), txtEstado(pol.estado),
+          this.xlsFecha(v.proxima_verificacion), txtEstado(ver.estado), v.holograma || '',
+          v.tenencia_anio ? Number(v.tenencia_anio) : '', txtEstado(ten.estado), srv.texto || '', pit.texto || '',
+          Number(v.pendientes_abiertos || 0), txtSem(v.semaforo), v.salud === null || v.salud === undefined ? '' : Number(v.salud)
+        ];
+      });
+      const porSede = new Map<string, number[]>();
+      for (const v of D.lista) {
+        const k = this.rfSede(v), x = porSede.get(k) || [0, 0, 0, 0];
+        x[0]++; if (v.semaforo === 'verde') x[1]++; else if (v.semaforo === 'ambar') x[2]++; else if (v.semaforo === 'rojo') x[3]++;
+        porSede.set(k, x);
+      }
+      const titulo = 'Reporte del parque vehicular';
+      const resumen = this.xlsResumen(titulo, D.filtrosTexto, [
+        ['Unidades', D.lista.length], ['Salud promedio (%)', D.saludProm], ['Al día', D.sem.verde],
+        ['Requieren atención', D.sem.ambar], ['Urgentes', D.sem.rojo], ['Seguro vencido o sin póliza', D.seguroMal]
+      ], [
+        { t: 'Por sede', enc: ['Sede', 'Unidades', 'Al día', 'Atención', 'Urgentes'],
+          filas: [...porSede.entries()].sort((a, b) => a[0].localeCompare(b[0], 'es')).map(([k, x]) => [k, ...x]) }
+      ]);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, this.xlsHoja(titulo, D.filtrosTexto, enc, filas, anchos), 'Flota');
+      XLSX.utils.book_append_sheet(wb, resumen, 'Resumen');
+      this.xlsGuardar(wb, 'DOZZER-parque-vehicular-' + new Date().toISOString().slice(0, 10) + '.xlsx');
+      this.notificar('exito', 'Excel listo', D.lista.length + ' unidades en el archivo.', 2500);
+    } catch {
+      this.notificar('error', 'No se pudo generar el Excel', 'Inténtalo de nuevo.', 4000);
+    }
   }
 
   private async cargarLogo(): Promise<string | null> {
