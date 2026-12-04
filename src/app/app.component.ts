@@ -60,6 +60,8 @@ interface FormatoDoc {
   template: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <ng-container [ngSwitch]="n">
       <ng-container *ngSwitchCase="'car'"><path d="M5 17h-.5A1.5 1.5 0 0 1 3 15.5V12l2-5.2A1.5 1.5 0 0 1 6.4 6h11.2a1.5 1.5 0 0 1 1.4.8L21 12v3.5a1.5 1.5 0 0 1-1.5 1.5H19"/><path d="M3.5 12h17"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/><path d="M9 17h6"/></ng-container>
+      <ng-container *ngSwitchCase="'laptop'"><rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 18.5h19l-1.5-3.5h-16z"/></ng-container>
+      <ng-container *ngSwitchCase="'tripode'"><rect x="8" y="3" width="8" height="5" rx="1.2"/><circle cx="12" cy="5.5" r="1.2"/><path d="M12 8v3"/><path d="M12 11l-6 10M12 11l6 10M12 11v10"/></ng-container>
       <ng-container *ngSwitchCase="'box'"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></ng-container>
       <ng-container *ngSwitchCase="'clipboard'"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1"/><path d="M9 12.5l2 2 4-4.5"/></ng-container>
       <ng-container *ngSwitchCase="'shield'"><path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6l7-3z"/><path d="M9 12l2 2 4-4"/></ng-container>
@@ -2294,10 +2296,220 @@ export class VehiculosComponent {
   @Input() app: any;
 }
 
+// =========================
+// REPORTE POR CATEGORÍA (plantilla aparte; la lógica vive en AppComponent)
+// =========================
+@Component({
+  selector: 'dz-reportes',
+  standalone: true,
+  imports: [CommonModule, FormsModule, IcoComponent],
+  encapsulation: ViewEncapsulation.None,
+  template: `
+          <!-- REPORTE POR CATEGORÍA -->
+          <section class="rp" *ngIf="app.section==='reportes'">
+            <div class="rp-head">
+              <div>
+                <h1>Reporte por categoría</h1>
+                <p>Todo lo que tenemos de cada categoría. Filtra por tipo de equipo y descárgalo en PDF.</p>
+              </div>
+              <button class="rp-btn" [disabled]="app.bienesCargando" (click)="app.loadBienes()">⟳ {{ app.bienesCargando ? 'Actualizando…' : 'Actualizar' }}</button>
+            </div>
+
+            <div class="rp-vacio rp-caja" *ngIf="app.bienesError && !app.bienes.length">
+              <b>No fue posible cargar el inventario</b><br>{{ app.bienesError }}<br><br>
+              <button class="rp-btn" (click)="app.loadBienes()">Reintentar</button>
+            </div>
+            <div class="rp-vacio rp-caja" *ngIf="app.bienesCargando && !app.bienes.length">Cargando inventario…</div>
+
+            <ng-container *ngIf="app.bienes.length">
+              <!-- Categorías -->
+              <div class="rp-cats">
+                <button *ngFor="let c of app.rpCategorias" class="rp-cat" [class.on]="app.rp.cls===c.id" [class.destacada]="c.destacada" [style.--c]="c.color" (click)="app.rpElegir(c.id)">
+                  <span class="rp-cat-ico"><ico [n]="c.ico"></ico></span>
+                  <span class="rp-cat-txt"><strong>{{ c.nombreT }}</strong><small>{{ c.total | number }} {{ c.total === 1 ? 'bien' : 'bienes' }} · {{ c.piezas | number }} pzas</small></span>
+                </button>
+              </div>
+
+              <ng-container *ngIf="app.rpDatos as D">
+                <!-- Resumen -->
+                <div class="rp-hero" [style.--c]="D.cat?.color">
+                  <div class="rp-hero-top">
+                    <span class="rp-hero-ico"><ico [n]="D.cat?.ico || 'box'"></ico></span>
+                    <div class="rp-hero-tit">
+                      <small>Inventario de</small>
+                      <h2>{{ D.cat?.nombreT || 'Categoría' }}</h2>
+                      <span class="rp-hero-filtros">{{ D.filtrosTexto }}</span>
+                    </div>
+                    <button class="rp-pdf" [disabled]="app.rp.generando || !D.lista.length" (click)="app.rpDescargarPdf()">
+                      <ico n="download"></ico><span>{{ app.rp.generando ? 'Generando…' : 'Descargar PDF' }}</span>
+                    </button>
+                  </div>
+                  <div class="rp-stats">
+                    <div><b>{{ D.lista.length | number }}</b><span>bienes</span></div>
+                    <div><b>{{ D.piezas | number }}</b><span>piezas</span></div>
+                    <div><b>{{ D.pctBuenos }}%</b><span>en buen estado</span></div>
+                    <div><b>{{ D.asignados | number }}</b><span>asignados</span></div>
+                    <div><b>{{ D.tiposLista }}</b><span>tipos de equipo</span></div>
+                  </div>
+                  <div class="rp-barra" *ngIf="D.barra.length">
+                    <span *ngFor="let t of D.barra" [style.flex]="t.total" [style.background]="t.color" [title]="t.n + ': ' + t.total"></span>
+                  </div>
+                  <div class="rp-leyenda" *ngIf="D.barra.length">
+                    <span *ngFor="let t of D.barra"><i [style.background]="t.color"></i>{{ t.n }} <b>{{ t.total }}</b></span>
+                  </div>
+                </div>
+
+                <!-- Filtros -->
+                <div class="rp-filtros">
+                  <div class="rp-fila-tit"><ico n="filter"></ico> Tipo de equipo <button class="rp-link" *ngIf="app.rp.tipos.length" (click)="app.rp.tipos = []">Quitar filtro</button></div>
+                  <div class="rp-chips">
+                    <button class="rp-chip" [class.on]="!app.rp.tipos.length" (click)="app.rp.tipos = []">Todos <b>{{ D.totalPre }}</b></button>
+                    <button class="rp-chip" *ngFor="let t of (app.rp.verTipos ? D.tipos : D.tipos.slice(0, 14))" [class.on]="app.rp.tipos.includes(t.k)" (click)="app.rpTipo(t.k)">{{ t.n }} <b>{{ t.total }}</b></button>
+                    <button class="rp-chip rp-mas" *ngIf="D.tipos.length > 14" (click)="app.rp.verTipos = !app.rp.verTipos">{{ app.rp.verTipos ? 'Ver menos' : '+ ' + (D.tipos.length - 14) + ' tipos más' }}</button>
+                  </div>
+                  <div class="rp-selects">
+                    <div class="rp-buscar">
+                      <span>⌕</span>
+                      <input [(ngModel)]="app.rp.q" placeholder="Buscar clave, marca, serie, persona…">
+                      <button *ngIf="app.rp.q" (click)="app.rp.q=''">×</button>
+                    </div>
+                    <select class="rp-sel" [(ngModel)]="app.rp.sede" *ngIf="D.sedes.length > 1">
+                      <option value="">Todas las sedes</option>
+                      <option *ngFor="let x of D.sedes" [value]="x">{{ x }}</option>
+                    </select>
+                    <select class="rp-sel" [(ngModel)]="app.rp.estado">
+                      <option value="">Cualquier estado</option>
+                      <option *ngFor="let x of D.estados" [value]="x.k">{{ x.n }} ({{ x.total }})</option>
+                    </select>
+                    <select class="rp-sel" [(ngModel)]="app.rp.asig">
+                      <option value="">Asignados y libres</option>
+                      <option value="ASIGNADO">Solo asignados</option>
+                      <option value="SIN_ASIGNAR">Solo sin asignar</option>
+                    </select>
+                  </div>
+                </div>
+
+                <!-- Lista -->
+                <div class="rp-lista">
+                  <div class="rp-vacio" *ngIf="!D.lista.length">No hay bienes con estos filtros.</div>
+                  <ng-container *ngFor="let g of D.grupos">
+                    <div class="rp-grupo"><span>{{ g.n }}</span><b>{{ g.items.length }}</b></div>
+                    <div class="rp-item" *ngFor="let b of g.items">
+                      <span class="rp-foto">
+                        <img *ngIf="b.foto_mini" [src]="b.foto_mini" alt="" loading="lazy">
+                        <ico *ngIf="!b.foto_mini" [n]="D.cat?.ico || 'box'"></ico>
+                      </span>
+                      <div class="rp-main">
+                        <strong>{{ b.articulo }}</strong>
+                        <small>{{ [b.marca, b.modelo].filter(app.rpHay).join(' · ') || 'Sin marca' }}<ng-container *ngIf="b.numero_serie"> · S/N {{ b.numero_serie }}</ng-container></small>
+                      </div>
+                      <div class="rp-quien">
+                        <span>{{ (b.usuario_directo || b.responsable || 'Sin asignar') | titlecase }}</span>
+                        <small>{{ [b.sede, b.ubicacion].filter(app.rpHay).join(' · ') | titlecase }}</small>
+                      </div>
+                      <span class="rp-clave">{{ b.clave }}</span>
+                      <span class="rp-estado" [ngClass]="'e-' + app.rpEstadoClase(b)">{{ app.rpEstadoTexto(b) }}</span>
+                    </div>
+                  </ng-container>
+                  <button class="rp-btn rp-vermas" *ngIf="D.lista.length > app.rp.limite" (click)="app.rp.limite = app.rp.limite + 150">Ver más ({{ D.lista.length - app.rp.limite | number }} restantes)</button>
+                </div>
+              </ng-container>
+            </ng-container>
+          </section>
+
+  `,
+  styles: [`
+    /* ===== REPORTE POR CATEGORÍA ===== */
+        .rp-cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin:4px 0 16px}
+    .rp-cat{--c:#5b6b80;display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:1.5px solid #e3e8ef;border-radius:16px;padding:12px 14px;cursor:pointer;font-family:inherit;transition:border-color .15s,box-shadow .15s,transform .12s}
+    .rp-cat:hover{border-color:var(--c);transform:translateY(-1px)}
+    .rp-cat.on{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 18%,transparent),0 6px 18px #17263d14}
+    .rp-cat-ico{width:42px;height:42px;flex-shrink:0;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 13%,#fff);color:var(--c)}
+    .rp-cat-ico ico,.rp-hero-ico ico{width:24px;height:24px;display:block}
+    .rp-cat.on .rp-cat-ico{background:var(--c);color:#fff}
+    .rp-cat-txt{display:flex;flex-direction:column;min-width:0}
+    .rp-cat-txt strong{font-size:14px;color:#17263d;line-height:1.25}
+    .rp-cat-txt small{font-size:12px;color:#6b7a8d;font-weight:600;margin-top:2px}
+    .rp-hero{--c:#2d6cdf;background:linear-gradient(135deg,#17263d 0%,#22395a 60%,color-mix(in srgb,var(--c) 55%,#22395a) 100%);color:#fff;border-radius:20px;padding:20px 22px;box-shadow:0 10px 30px #17263d33;margin-bottom:16px}
+    .rp-hero-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+    .rp-hero-ico{width:52px;height:52px;border-radius:15px;display:grid;place-items:center;background:#ffffff1f;color:#fff}
+    .rp-hero-tit{flex:1;min-width:200px}
+    .rp-hero-tit small{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#b9c6d7;font-weight:700}
+    .rp-hero-tit h2{margin:2px 0 3px;font-size:22px;line-height:1.2;color:#fff}
+    .rp-hero-filtros{font-size:13px;color:#cfd9e6}
+    .rp-pdf{display:inline-flex;align-items:center;gap:8px;background:#fff;color:#17263d;border:0;border-radius:14px;padding:12px 18px;font-weight:800;font-size:14px;font-family:inherit;cursor:pointer;box-shadow:0 4px 14px #0003;transition:transform .12s}
+    .rp-pdf ico{width:19px;height:19px;display:block;color:var(--c)}
+    .rp-pdf:hover:not(:disabled){transform:translateY(-1px)}
+    .rp-pdf:disabled{opacity:.55;cursor:default}
+    .rp-stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:18px}
+    .rp-stats>div{background:#ffffff14;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column}
+    .rp-stats b{font-size:22px;line-height:1.1}
+    .rp-stats span{font-size:12px;color:#b9c6d7;font-weight:600}
+    .rp-barra{display:flex;height:10px;border-radius:6px;overflow:hidden;margin-top:16px;gap:2px;background:#ffffff14}
+    .rp-barra span{min-width:4px}
+    .rp-leyenda{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:12px;color:#dbe4ef}
+    .rp-leyenda i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+    .rp-leyenda b{color:#fff;margin-left:2px}
+    .rp-filtros{background:#fff;border:1px solid #e3e8ef;border-radius:18px;padding:14px 16px;margin-bottom:14px}
+    .rp-fila-tit{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:800;color:#25364c;margin-bottom:10px}
+    .rp-fila-tit ico{width:16px;height:16px;display:block}
+    .rp-link{margin-left:auto;background:none;border:0;color:#2d6cdf;font-weight:700;font-size:13px;cursor:pointer;font-family:inherit}
+    .rp-chips{display:flex;flex-wrap:wrap;gap:7px}
+    .rp-chip{border:1.5px solid #e3e8ef;background:#f6f8fb;color:#33445b;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;transition:all .15s}
+    .rp-chip b{margin-left:4px;color:#8593a6;font-weight:800}
+    .rp-chip.on{background:#17263d;border-color:#17263d;color:#fff}
+    .rp-chip.on b{color:#9fb3cc}
+    .rp-chip.rp-mas{background:#fff;border-style:dashed;color:#2d6cdf}
+    .rp-selects{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .rp-buscar{flex:1;min-width:220px}
+    .rp-sel{border:1.5px solid #e3e8ef;border-radius:12px;padding:8px 10px;font-family:inherit;font-size:13px;font-weight:600;color:#25364c;background:#fff}
+    .rp-lista{background:#fff;border:1px solid #e3e8ef;border-radius:18px;overflow:hidden}
+    .rp-vacio{padding:34px;text-align:center;color:#6b7a8d;font-weight:600}
+    .rp-grupo{display:flex;align-items:center;gap:8px;padding:9px 16px;background:#f3f6fa;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#4a5b72;border-top:1px solid #e3e8ef;position:sticky;top:0;z-index:1}
+    .rp-grupo:first-child{border-top:0}
+    .rp-grupo b{background:#17263d;color:#fff;border-radius:999px;padding:1px 8px;font-size:11px;letter-spacing:0}
+    .rp-item{display:grid;grid-template-columns:44px minmax(0,2fr) minmax(0,1.5fr) auto auto;align-items:center;gap:12px;padding:10px 16px;border-top:1px solid #eef1f5}
+    .rp-foto{width:44px;height:44px;border-radius:11px;overflow:hidden;background:#f3f6fa;display:grid;place-items:center;color:#8593a6}
+    .rp-foto img{width:100%;height:100%;object-fit:cover}
+    .rp-foto ico{width:22px;height:22px;display:block}
+    .rp-main,.rp-quien{display:flex;flex-direction:column;min-width:0}
+    .rp-main strong{font-size:14px;color:#17263d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rp-main small,.rp-quien small{font-size:12px;color:#6b7a8d;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rp-quien span{font-size:13px;font-weight:700;color:#33445b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rp-clave{font-family:ui-monospace,Consolas,monospace;font-size:12px;font-weight:700;color:#4a5b72;background:#f3f6fa;border-radius:8px;padding:4px 8px}
+    .rp-estado{font-size:12px;font-weight:800;border-radius:999px;padding:4px 10px;background:#eef1f5;color:#5b6b80;white-space:nowrap}
+    .rp-estado.e-bueno{background:#e6f6ee;color:#1d8a55}
+    .rp-estado.e-regular{background:#fdf0dc;color:#a8650f}
+    .rp-estado.e-malo{background:#fdecec;color:#b23a40}
+    .rp-vermas{display:block;margin:12px auto}
+    @media (max-width:760px){
+      .rp-stats{grid-template-columns:repeat(3,1fr)}
+      .rp-stats>div:nth-child(n+4){display:none}
+      .rp-item{grid-template-columns:40px minmax(0,1fr) auto;gap:10px;padding:10px 12px}
+      .rp-quien,.rp-clave{display:none}
+      .rp-pdf{width:100%;justify-content:center}
+    }
+    .rp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+    .rp-head h1{margin:0;font-size:26px;color:#17263d}
+    .rp-head p{margin:4px 0 0;color:#6b7a8d;font-size:14px}
+    .rp-btn{background:#fff;color:#344c68;border:1px solid #dce3ec;border-radius:10px;padding:9px 14px;font-weight:700;font-size:14px;font-family:inherit;cursor:pointer}
+    .rp-btn:hover:not(:disabled){background:#f4f7fb;border-color:#b7c6d9}
+    .rp-btn:disabled{opacity:.6;cursor:default}
+    .rp-caja{background:#fff;border:1px solid #e3e8ef;border-radius:18px}
+    .rp-buscar{display:flex;align-items:center;gap:8px;border:1.5px solid #e3e8ef;border-radius:12px;padding:0 10px;height:38px;background:#fff}
+    .rp-buscar span{font-size:20px;color:#8493a6}
+    .rp-buscar input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:14px;background:transparent}
+    .rp-buscar button{border:0;background:none;font-size:18px;color:#8493a6;cursor:pointer}
+  `]
+})
+export class ReportesComponent {
+  @Input() app: any;
+}
+
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, IcoComponent, ElegirComponent, FirmaComponent, VehiculosComponent],
+  imports: [CommonModule, FormsModule, IcoComponent, ElegirComponent, FirmaComponent, VehiculosComponent, ReportesComponent],
   template: `
   <div class="app-shell">
 
@@ -2351,6 +2563,9 @@ export class VehiculosComponent {
           <button class="nav-item" [class.active]="section==='requisiciones'" (click)="irA('requisiciones')">
             <span class="nav-icon"><ico n="lista"></ico></span><span>Requisiciones</span>
             <span class="nav-badge" *ngIf="rqPorAtender > 0">{{ rqPorAtender }}</span>
+          </button>
+          <button class="nav-item" [style.display]="isAdmin || canAuthorize ? null : 'none'" [class.active]="section==='reportes'" (click)="irA('reportes')">
+            <span class="nav-icon"><ico n="chart"></ico></span><span>Reporte por categoría</span>
           </button>
           <button class="nav-item" [class.active]="section==='documentos'" (click)="irA('documentos')">
             <span class="nav-icon"><ico n="file"></ico></span><span>Documentos</span>
@@ -5826,6 +6041,9 @@ export class VehiculosComponent {
               </div>
             </div>
           </section>
+
+          <!-- REPORTE POR CATEGORÍA: componente aparte -->
+          <dz-reportes [app]="appRef"></dz-reportes>
 
           <!-- DOCUMENTOS -->
           <section *ngIf="section==='documentos'">
@@ -9619,6 +9837,7 @@ export class AppComponent {
     if (s === 'solicitudes') this.loadSolicitudes();
     if (s === 'requisiciones') this.loadRequisiciones();
     if (s === 'documentos') { this.docsVista = 'menu'; this.loadDocumentos(); }
+    if (s === 'reportes') { this.rpEntrar(); }
     if (s === 'catalogos') this.loadCatalog();
     if (s === 'actualizar') this.actEntrar();
   }
@@ -9906,11 +10125,12 @@ export class AppComponent {
     try { ui = JSON.parse(localStorage.getItem('dozzer_ui_' + this.email) || 'null'); } catch { ui = null; }
     if (!ui || typeof ui !== 'object') return;
     const permitidas = ['inicio', 'bienes', 'solicitudes', 'documentos', 'requisiciones']
-      .concat(this.verInventarioAnual ? ['anual'] : [], this.isAdmin ? ['catalogos'] : [], this.isAdmin || this.canAuthorize ? ['calibracion'] : []);
+      .concat(this.verInventarioAnual ? ['anual'] : [], this.isAdmin ? ['catalogos'] : [], this.isAdmin || this.canAuthorize ? ['calibracion', 'reportes'] : []);
     if (permitidas.includes(ui.s)) this.section = ui.s;
     this.vistaInv = 'bienes'; // Bienes siempre abre en tarjetas; la tabla se elige a mano
     if (this.section === 'documentos' && ['menu', 'ALTA', 'BAJA', 'ACTAS', 'RESGUARDO', 'REQUISICION', 'TRANSFERENCIA'].includes(ui.d)) { this.docsVista = ui.d; this.loadDocumentos(); }
     if (this.section === 'requisiciones') this.loadRequisiciones();
+    if (this.section === 'reportes') this.rpEntrar();
     if (ui.f && typeof ui.f === 'object' && !ui.f.idBien) {
       this.bien = ui.f; this.bienOriginal = null; this.formMas = true; this.editing = true;
     }
@@ -13203,7 +13423,8 @@ export class AppComponent {
       this.http.post<any>(base + '/tomar', { qr: H.v.qr, duracion: H.duracion, hasta: H.hasta, motivo: H.motivo }).subscribe({
         next: r => {
           this.vhHoja = null;
-          if (r?.solicitud) { this.notificar('exito', 'Se le avisó al administrador', 'Mientras lo confirma, haz el Pit Stop.', 3500); this.psAbrir(H.idVehiculo, H.v.qr); }
+          if (r?.titular) { this.notificar('exito', 'Ahora eres el titular', 'Ya se le avisó al administrador. Haz el Pit Stop de salida.', 3500); this.psAbrir(H.idVehiculo); }
+          else if (r?.solicitud) { this.notificar('exito', 'Se le avisó al administrador', 'Mientras lo confirma, haz el Pit Stop.', 3500); this.psAbrir(H.idVehiculo, H.v.qr); }
           else { this.notificar('exito', 'Listo, lo traes tú', 'Ahora haz el Pit Stop de salida.', 3000); this.psAbrir(H.idVehiculo); }
           this.cargarPerfilVeh();
         },
@@ -13477,7 +13698,7 @@ export class AppComponent {
   readonly vhDuraciones = [
     { k: 'HOY', n: 'Solo hoy', s: 'Regresa solo a las 23:59', i: '☀️' },
     { k: 'DIAS', n: 'Unos días', s: 'Hasta 30 días', i: '📅' },
-    { k: 'PERMANENTE', n: 'Ahora soy el titular', s: 'Se avisa al administrador', i: '🔑' }
+    { k: 'PERMANENTE', n: 'Ahora soy el titular', s: 'Queda a tu nombre y se avisa al administrador', i: '🔑' }
   ];
   private readonly mesesCortos = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -17574,6 +17795,326 @@ export class AppComponent {
       const archivo = new File([this.documento.blob], this.documento.nombre, { type: 'application/pdf' });
       await (navigator as any).share({ files: [archivo], title: this.documento.nombre, text: this.docMensaje });
     } catch { /* el usuario canceló */ }
+  }
+
+  // =========================
+  // REPORTE POR CATEGORÍA
+  // =========================
+  rp: any = { cls: null, tipos: [] as string[], sede: '', estado: '', asig: '', q: '', verTipos: false, limite: 150, generando: false };
+  private rpCatsMemo: { ref: any; v: any[] } | null = null;
+  private rpMemo: { ref: any; k: string; v: any } | null = null;
+  private readonly rpPaleta = ['#2d6cdf', '#e08a1e', '#21a179', '#8e5bd6', '#d6455d', '#1fa2c4', '#c9a227', '#5b6b80'];
+
+  rpHay = (x: any) => x !== null && x !== undefined && String(x).trim() !== '';
+
+  rpEntrar(): void {
+    if (!this.bienes.length) this.loadBienes();
+    if (this.rp.cls === null && this.rpCategorias.length) this.rp.cls = this.rpCategorias[0].id;
+  }
+
+  private rpMeta(nombre: any): { ico: string; color: string; destacada: boolean } {
+    const n = this.norm(nombre);
+    if (n.includes('comput')) return { ico: 'laptop', color: '#2d6cdf', destacada: true };
+    if (n.includes('maquin') || n.includes('topograf')) return { ico: 'tripode', color: '#e08a1e', destacada: true };
+    if (n.includes('transporte') || n.includes('vehic')) return { ico: 'car', color: '#8e5bd6', destacada: false };
+    if (n.includes('mobiliario') || n.includes('oficina')) return { ico: 'building', color: '#21a179', destacada: false };
+    if (n.includes('herramienta')) return { ico: 'wrench', color: '#d6455d', destacada: false };
+    return { ico: 'box', color: '#5b6b80', destacada: false };
+  }
+
+  get rpCategorias(): any[] {
+    if (this.rpCatsMemo?.ref === this.bienes) return this.rpCatsMemo.v;
+    const m = new Map<any, any>();
+    for (const b of this.bienes) {
+      if (b.activo === false) continue;
+      const id = b.id_clasificacion ?? 0;
+      let g = m.get(id);
+      if (!g) {
+        const nombre = b.clasificacion || 'Sin clasificación';
+        g = { id, nombre, nombreT: this.titulo(nombre).replace(/\b(Y|De|Del|La|El|Los|Las|O)\b/g, x => x.toLowerCase()), total: 0, piezas: 0, ...this.rpMeta(nombre) };
+        m.set(id, g);
+      }
+      g.total++; g.piezas += Number(b.cantidad_piezas || 1);
+    }
+    const orden = (g: any) => /comput/.test(this.norm(g.nombre)) ? 0 : /maquin|topograf/.test(this.norm(g.nombre)) ? 1 : g.id === 0 ? 9 : 2;
+    const v = [...m.values()].sort((a, b) => orden(a) - orden(b) || b.total - a.total);
+    this.rpCatsMemo = { ref: this.bienes, v };
+    if (this.rp.cls === null && v.length) this.rp.cls = v[0].id;
+    return v;
+  }
+
+  rpElegir(id: any): void {
+    if (this.rp.cls === id) return;
+    Object.assign(this.rp, { cls: id, tipos: [], sede: '', estado: '', asig: '', q: '', verTipos: false, limite: 150 });
+  }
+
+  rpTipo(k: string): void {
+    const t: string[] = this.rp.tipos;
+    this.rp.tipos = t.includes(k) ? t.filter(x => x !== k) : [...t, k];
+    this.rp.limite = 150;
+  }
+
+  private rpTipoDe(b: any): { k: string; n: string } {
+    return b._tipo ? { k: b._tipo, n: b._tipoNombre } : { k: '~', n: 'Otros' };
+  }
+
+  private rpEstadoK(b: any): string { return String(b.estado_fisico || '').trim().toUpperCase() || 'SIN_DATO'; }
+  rpEstadoTexto(b: any): string { const k = this.rpEstadoK(b); return k === 'SIN_DATO' ? 'Sin dato' : this.titulo(k.replace(/_/g, ' ')); }
+  rpEstadoClase(b: any): string {
+    const k = this.norm(this.rpEstadoK(b));
+    if (/bueno|excelente|nuevo/.test(k)) return 'bueno';
+    if (/regular/.test(k)) return 'regular';
+    if (/malo|danad|inservible|descompuesto/.test(k)) return 'malo';
+    return 'otro';
+  }
+  private rpAsignado(b: any): boolean { return String(b.estatus_asignacion || '').toUpperCase() !== 'SIN_ASIGNAR' && !!(b.usuario_directo || b.responsable); }
+
+  get rpDatos(): any {
+    const R = this.rp;
+    const k = [R.cls, R.tipos.join('|'), R.sede, R.estado, R.asig, R.q, R.limite].join('¦');
+    if (this.rpMemo && this.rpMemo.ref === this.bienes && this.rpMemo.k === k) return this.rpMemo.v;
+    const cat = this.rpCategorias.find(c => c.id === R.cls) || null;
+    const base = this.bienes.filter(b => b.activo !== false && (b.id_clasificacion ?? 0) === R.cls);
+    const q = this.norm(R.q);
+    const partes = q ? q.split(' ') : [];
+    const pre = base.filter(b =>
+      (!R.sede || (b.sede ? this.titulo(b.sede) : 'Sin sede') === R.sede) &&
+      (!R.estado || this.rpEstadoK(b) === R.estado) &&
+      (!R.asig || (R.asig === 'ASIGNADO') === this.rpAsignado(b)) &&
+      (!partes.length || partes.every(p => String(b._busqueda || '').includes(p))));
+    const tm = new Map<string, any>();
+    for (const b of pre) {
+      const t = this.rpTipoDe(b);
+      const g = tm.get(t.k) || { k: t.k, n: t.n, total: 0 };
+      g.total++; tm.set(t.k, g);
+    }
+    const tipos = [...tm.values()].sort((a, b) => b.total - a.total || a.n.localeCompare(b.n, 'es'));
+    tipos.forEach((t, i) => t.color = this.rpPaleta[Math.min(i, this.rpPaleta.length - 1)]);
+    const sel = new Set<string>(R.tipos);
+    const lista = pre.filter(b => !sel.size || sel.has(this.rpTipoDe(b).k)).sort((a, b) =>
+      this.rpTipoDe(a).n.localeCompare(this.rpTipoDe(b).n, 'es') ||
+      String(a.articulo || '').localeCompare(String(b.articulo || ''), 'es') ||
+      String(a.clave || '').localeCompare(String(b.clave || ''), 'es', { numeric: true }));
+    // Grupos por tipo (solo lo que se ve en pantalla)
+    const grupos: any[] = [];
+    for (const b of lista.slice(0, R.limite)) {
+      const t = this.rpTipoDe(b);
+      let g = grupos[grupos.length - 1];
+      if (!g || g.k !== t.k) { g = { k: t.k, n: t.n, items: [] }; grupos.push(g); }
+      g.items.push(b);
+    }
+    const piezas = lista.reduce((n, b) => n + Number(b.cantidad_piezas || 1), 0);
+    const buenos = lista.filter(b => this.rpEstadoClase(b) === 'bueno').length;
+    const enLista = new Map<string, number>();
+    for (const b of lista) { const t = this.rpTipoDe(b); enLista.set(t.k, (enLista.get(t.k) || 0) + 1); }
+    const barraTodos = tipos.filter(t => enLista.has(t.k)).map(t => ({ ...t, total: enLista.get(t.k) || 0 }));
+    const barra = barraTodos.slice(0, 7);
+    if (barraTodos.length > 7) barra.push({ k: '+', n: 'Otros', total: barraTodos.slice(7).reduce((n, t) => n + t.total, 0), color: '#94a3b8' });
+    const sedes = [...new Set(base.map(b => b.sede ? this.titulo(b.sede) : 'Sin sede'))].sort((a, b) => a.localeCompare(b, 'es'));
+    const em = new Map<string, number>();
+    for (const b of base) em.set(this.rpEstadoK(b), (em.get(this.rpEstadoK(b)) || 0) + 1);
+    const estados = [...em.entries()].map(([k2, total]) => ({ k: k2, n: k2 === 'SIN_DATO' ? 'Sin dato' : this.titulo(k2.replace(/_/g, ' ')), total })).sort((a, b) => b.total - a.total);
+    const filtros: string[] = [];
+    if (sel.size) filtros.push(tipos.filter(t => sel.has(t.k)).map(t => t.n).join(', ') || 'Tipos elegidos');
+    if (R.sede) filtros.push('Sede ' + R.sede);
+    if (R.estado) filtros.push('Estado ' + (estados.find(e => e.k === R.estado)?.n || R.estado).toLowerCase());
+    if (R.asig) filtros.push(R.asig === 'ASIGNADO' ? 'Solo asignados' : 'Solo sin asignar');
+    if (R.q) filtros.push('Búsqueda "' + R.q + '"');
+    const v = {
+      cat, lista, grupos, tipos, barra, sedes, estados, piezas, totalPre: pre.length,
+      asignados: lista.filter(b => this.rpAsignado(b)).length,
+      pctBuenos: lista.length ? Math.round(buenos / lista.length * 100) : 0,
+      tiposLista: enLista.size,
+      filtrosTexto: filtros.length ? filtros.join(' · ') : 'Todos los tipos · todas las sedes'
+    };
+    this.rpMemo = { ref: this.bienes, k, v };
+    return v;
+  }
+
+  async rpDescargarPdf(): Promise<void> {
+    const D = this.rpDatos;
+    if (!D?.lista?.length || this.rp.generando) return;
+    this.rp.generando = true;
+    try {
+      const blob = await this.rpCrearPdf(D);
+      const nombreCat = this.norm(D.cat?.nombre || 'inventario').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'DOZZER-inventario-' + nombreCat + '-' + new Date().toISOString().slice(0, 10) + '.pdf';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      this.notificar('exito', 'PDF listo', D.lista.length + ' bienes en el reporte.', 2500);
+    } catch {
+      this.notificar('error', 'No se pudo generar el PDF', 'Inténtalo de nuevo.', 4000);
+    } finally { this.rp.generando = false; }
+  }
+
+  // Reporte en carta horizontal: encabezado con logo, resumen, composición por tipo y tabla agrupada
+  private async rpCrearPdf(D: any): Promise<Blob> {
+    type RGB = [number, number, number];
+    const hex = (h: string): RGB => { const n = parseInt(h.replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+    const NAVY: RGB = [23, 38, 61], GRIS: RGB = [110, 120, 135], CLARO: RGB = [245, 247, 250], LINEA: RGB = [218, 224, 232];
+    const ACENTO: RGB = hex(D.cat?.color || '#2d6cdf');
+    const tinte = (c: RGB, f: number): RGB => [Math.round(c[0] + (255 - c[0]) * f), Math.round(c[1] + (255 - c[1]) * f), Math.round(c[2] + (255 - c[2]) * f)];
+    const doc = new jsPDF({ unit: 'mm', format: 'letter', orientation: 'landscape', compress: true });
+    const X = 12, W = 255.4, R = X + W, PIE = 203;
+    const ajustar = (t: any, ancho: number) => {
+      let s = String(t ?? '').replace(/\s+/g, ' ').trim();
+      if (doc.getTextWidth(s) <= ancho) return s;
+      while (s.length && doc.getTextWidth(s + '...') > ancho) s = s.slice(0, -1);
+      return s + '...';
+    };
+    const logo = await this.cargarLogo();
+    const titulo = 'INVENTARIO DE ' + String(D.cat?.nombre || 'BIENES').toUpperCase();
+    const ahora = new Date();
+    const sello = ahora.toLocaleDateString('es-MX', { day: '2-digit', month: 'long', year: 'numeric' }) + ', ' +
+      ahora.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' h';
+
+    const encabezado = (primera: boolean) => {
+      if (logo) { try { doc.addImage(logo, 'PNG', X, 10, 50, 50 * 227 / 879, 'logo', 'FAST'); } catch { /* sin logo */ } }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(primera ? 15 : 12); doc.setTextColor(...NAVY);
+      doc.text(ajustar(titulo, 180), R, primera ? 17 : 16, { align: 'right' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
+      doc.text(ajustar(D.filtrosTexto, 180), R, primera ? 22.5 : 21.5, { align: 'right' });
+      doc.setDrawColor(...NAVY); doc.setLineWidth(0.8); doc.line(X, 26, R, 26);
+      doc.setDrawColor(...ACENTO); doc.line(R - 40, 26, R, 26);
+    };
+
+    // Columnas de la tabla
+    const cols = [
+      { t: 'No.', w: 9 }, { t: 'Clave', w: 28 }, { t: 'Artículo', w: 58 }, { t: 'Marca', w: 24 }, { t: 'Modelo', w: 28 },
+      { t: 'No. de serie', w: 30 }, { t: 'Usuario / responsable', w: 38 }, { t: 'Ubicación', w: 26.4 }, { t: 'Estado', w: 14 }
+    ];
+    const cabecera = (y: number) => {
+      doc.setFillColor(...NAVY); doc.rect(X, y, W, 7.5, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.3); doc.setTextColor(255, 255, 255);
+      let x = X; cols.forEach(c => { doc.text(c.t, x + 2, y + 4.9); x += c.w; });
+      return y + 7.5;
+    };
+
+    // ---- Página 1: resumen ----
+    encabezado(true);
+    let y = 32;
+    const cajas: [string, string][] = [
+      ['BIENES', D.lista.length.toLocaleString('es-MX')], ['PIEZAS', D.piezas.toLocaleString('es-MX')],
+      ['EN BUEN ESTADO', D.pctBuenos + '%'], ['ASIGNADOS', D.asignados.toLocaleString('es-MX')],
+      ['TIPOS DE EQUIPO', String(D.tiposLista)], ['FECHA DE CORTE', ahora.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' })]
+    ];
+    const cw = (W - 5 * 3) / 6;
+    cajas.forEach(([l, v], i) => {
+      const cx = X + i * (cw + 3);
+      doc.setFillColor(...CLARO); doc.roundedRect(cx, y, cw, 16, 2, 2, 'F');
+      doc.setFillColor(...(i === 0 ? ACENTO : LINEA)); doc.rect(cx, y + 2, 1.2, 12, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(6.8); doc.setTextColor(...GRIS); doc.text(l, cx + 4.5, y + 5.6);
+      doc.setFontSize(14); doc.setTextColor(...NAVY); doc.text(v, cx + 4.5, y + 12.6);
+    });
+    y += 23;
+
+    // Composición por tipo: barra apilada + leyenda
+    if (D.barra.length) {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
+      doc.text('COMPOSICIÓN POR TIPO DE EQUIPO', X, y);
+      y += 3;
+      const total = D.barra.reduce((n: number, t: any) => n + t.total, 0) || 1;
+      let bx = X;
+      D.barra.forEach((t: any, i: number) => {
+        const bw = W * t.total / total;
+        doc.setFillColor(...hex(t.color)); doc.rect(bx, y, Math.max(bw - (i < D.barra.length - 1 ? 0.6 : 0), 0.3), 4.5, 'F');
+        bx += bw;
+      });
+      y += 9;
+      let lx = X;
+      doc.setFontSize(7.6);
+      D.barra.forEach((t: any) => {
+        const pct = Math.round(t.total / total * 100);
+        const txt = t.n + '  ' + t.total + ' (' + pct + '%)';
+        doc.setFont('helvetica', 'normal');
+        const tw = doc.getTextWidth(txt) + 9;
+        if (lx + tw > R) { lx = X; y += 5; }
+        doc.setFillColor(...hex(t.color)); doc.roundedRect(lx, y - 2.6, 3, 3, 0.6, 0.6, 'F');
+        doc.setTextColor(...NAVY); doc.text(txt, lx + 4.5, y);
+        lx += tw;
+      });
+      y += 8;
+    }
+
+    // ---- Tabla agrupada por tipo ----
+    y = cabecera(y);
+    const filaH = 8.2;
+    const nuevaPagina = () => { doc.addPage('letter', 'landscape'); encabezado(false); return cabecera(31); };
+    let n = 0, tipoActual = '', zebra = false;
+    const porTipo = new Map<string, number>();
+    for (const b of D.lista) { const k = this.rpTipoDe(b).k; porTipo.set(k, (porTipo.get(k) || 0) + 1); }
+    for (const b of D.lista) {
+      const t = this.rpTipoDe(b);
+      if (t.k !== tipoActual) {
+        if (y + 7 + filaH > PIE - 4) y = nuevaPagina();
+        doc.setFillColor(...tinte(ACENTO, 0.86)); doc.rect(X, y, W, 6.5, 'F');
+        doc.setFillColor(...ACENTO); doc.rect(X, y, 1.4, 6.5, 'F');
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(7.8); doc.setTextColor(...NAVY);
+        doc.text(t.n.toUpperCase(), X + 4, y + 4.4);
+        doc.setFont('helvetica', 'normal'); doc.setTextColor(...GRIS);
+        const cuenta = porTipo.get(t.k) || 0;
+        doc.text(cuenta + (cuenta === 1 ? ' bien' : ' bienes'), R - 3, y + 4.4, { align: 'right' });
+        y += 6.5; tipoActual = t.k; zebra = false;
+      }
+      if (y + filaH > PIE - 4) y = nuevaPagina();
+      if (zebra) { doc.setFillColor(...CLARO); doc.rect(X, y, W, filaH, 'F'); }
+      zebra = !zebra; n++;
+      const quien = b.usuario_directo || b.responsable || 'Sin asignar';
+      const ubic = [b.sede, b.ubicacion].filter(this.rpHay).map((x: any) => this.titulo(x)).join(' · ');
+      const celdas = [String(n), b.clave, b.articulo, b.marca, b.modelo, b.numero_serie, this.titulo(quien), ubic, this.rpEstadoTexto(b)];
+      let x = X;
+      celdas.forEach((c, i) => {
+        const ancho = cols[i].w - 3;
+        if (i === 2 && this.rpHay(b.caracteristicas)) {
+          doc.setFont('helvetica', 'bold'); doc.setFontSize(7.2); doc.setTextColor(...NAVY);
+          doc.text(ajustar(c, ancho), x + 2, y + 3.4);
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(6.2); doc.setTextColor(...GRIS);
+          doc.text(ajustar(b.caracteristicas, ancho), x + 2, y + 6.6);
+        } else if (i === 8) {
+          const cl = this.rpEstadoClase(b);
+          const col: RGB = cl === 'bueno' ? [33, 150, 95] : cl === 'regular' ? [214, 140, 30] : cl === 'malo' ? [200, 60, 70] : [150, 160, 175];
+          doc.setFillColor(...col); doc.circle(x + 3, y + 4.1, 1, 'F');
+          doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.setTextColor(...NAVY);
+          doc.text(ajustar(c, ancho - 3), x + 5, y + 5.1);
+        } else {
+          doc.setFont('helvetica', i === 1 || i === 2 ? 'bold' : 'normal');
+          doc.setFontSize(i === 0 ? 6.8 : 7.2); doc.setTextColor(...(i === 0 ? GRIS : NAVY));
+          doc.text(ajustar(this.rpHay(c) ? c : '—', ancho), x + 2, y + 5.1);
+        }
+        x += cols[i].w;
+      });
+      y += filaH;
+    }
+    doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, y, R, y);
+
+    // Total y firmas
+    if (y + 40 > PIE - 2) { doc.addPage('letter', 'landscape'); encabezado(false); y = 34; } else y += 7;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
+    doc.text('TOTAL: ' + D.lista.length.toLocaleString('es-MX') + ' bienes · ' + D.piezas.toLocaleString('es-MX') + ' piezas', X, y);
+    const fy = y + 22, fw = 70;
+    [['Elaboró', this.titulo(this.miNombre)], ['Revisó', ''], ['Vo. Bo.', '']].forEach(([rol, nombre], i) => {
+      const fx = X + 10 + i * (fw + (W - 20 - 3 * fw) / 2);
+      doc.setDrawColor(...NAVY); doc.setLineWidth(0.35); doc.line(fx, fy, fx + fw, fy);
+      doc.setFont('helvetica', nombre ? 'bold' : 'italic'); doc.setFontSize(7.8); doc.setTextColor(...(nombre ? NAVY : [170, 178, 190] as RGB));
+      doc.text(nombre ? ajustar(String(nombre).toUpperCase(), fw) : 'Nombre y firma', fx + fw / 2, fy + 4.2, { align: 'center' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.3); doc.setTextColor(...GRIS);
+      doc.text(rol, fx + fw / 2, fy + 8, { align: 'center' });
+    });
+
+    // Pie en cada página
+    const paginas = doc.getNumberOfPages();
+    for (let i = 1; i <= paginas; i++) {
+      doc.setPage(i);
+      doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, PIE, R, PIE);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(6.8); doc.setTextColor(...GRIS);
+      doc.text('DOZZER Construcción y Asesoría S.A. de C.V. · Documento de uso interno', X, PIE + 4.5);
+      doc.text('Generado en DOZZER el ' + sello, X + W / 2, PIE + 4.5, { align: 'center' });
+      doc.setFont('helvetica', 'bold'); doc.setTextColor(...NAVY);
+      doc.text('Página ' + i + ' de ' + paginas, R, PIE + 4.5, { align: 'right' });
+    }
+    return doc.output('blob');
   }
 
   private async cargarLogo(): Promise<string | null> {
