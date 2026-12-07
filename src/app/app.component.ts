@@ -1144,17 +1144,24 @@ export class ElegirComponent {
                   </ng-container>
 
                   <ng-container *ngIf="H.tipo==='mant'">
-                    <div class="vx-chips"><button *ngFor="let t of app.vhTiposMant" [class.on]="H.mtipo===t.k" (click)="H.mtipo=t.k">{{ t.i }} {{ t.n }}</button></div>
-                    <div class="vx-form-grid">
-                      <label class="vx-campo"><span>Fecha</span><input type="date" [(ngModel)]="H.fecha" [max]="app.fechaMasDias(0)"></label>
-                      <label class="vx-campo"><span>Kilometraje</span><input type="number" inputmode="numeric" [(ngModel)]="H.km" placeholder="Opcional"></label>
-                      <ng-container *ngIf="H.mtipo==='AFINACION'">
-                        <label class="vx-campo"><span>Siguiente servicio a los (km)</span><input type="number" inputmode="numeric" [(ngModel)]="H.km_proximo" [placeholder]="H.km ? 'Ej. ' + (+H.km + 10000) : 'Ej. 60000'"></label>
-                        <label class="vx-campo"><span>Siguiente servicio (fecha)</span><input type="date" [(ngModel)]="H.fecha_proxima"></label>
+                    <div class="vx-chips"><button *ngFor="let t of app.vhTiposMant" [class.on]="H.mtipo===t.k" (click)="app.vhElegirMant(H, t.k)">{{ t.i }} {{ t.n }}</button></div>
+                    <ng-container *ngIf="app.vhFormMant[H.mtipo] as C">
+                      <ng-container *ngIf="C.ops.length">
+                        <div class="vx-campo"><span>{{ C.pregunta }}</span></div>
+                        <div class="vx-chips"><button *ngFor="let o of C.ops" [class.on]="H.ops.includes(o)" (click)="app.vhOpMant(H, o)">{{ o }}</button></div>
                       </ng-container>
-                      <label class="vx-campo"><span>Costo (opcional)</span><input type="number" inputmode="decimal" [(ngModel)]="H.costo" placeholder="$"></label>
-                    </div>
-                    <label class="vx-campo"><span>¿Qué se le hizo?</span><textarea rows="3" [(ngModel)]="H.detalle" maxlength="1500" placeholder="Ej. Afinación de los 60,000 km en la agencia"></textarea></label>
+                      <div class="vx-form-grid">
+                        <label class="vx-campo"><span>{{ C.fecha || 'Fecha' }}</span><input type="date" [(ngModel)]="H.fecha" [max]="app.fechaMasDias(0)"></label>
+                        <label class="vx-campo" *ngIf="C.km"><span>Kilometraje (opcional)</span><input type="number" inputmode="numeric" [(ngModel)]="H.km" placeholder="Ej. 48312"></label>
+                        <ng-container *ngIf="H.mtipo==='AFINACION'">
+                          <label class="vx-campo"><span>Siguiente servicio a los (km)</span><input type="number" inputmode="numeric" [(ngModel)]="H.km_proximo" [placeholder]="H.km ? 'Ej. ' + (+H.km + 10000) : 'Ej. 60000'"></label>
+                          <label class="vx-campo"><span>Siguiente servicio (fecha)</span><input type="date" [(ngModel)]="H.fecha_proxima"></label>
+                        </ng-container>
+                        <label class="vx-campo" *ngFor="let x of C.extras"><span>{{ x.n }} (opcional)</span><input [(ngModel)]="H.extras[x.n]" maxlength="80" [placeholder]="x.ej"></label>
+                        <label class="vx-campo"><span>{{ C.costo || 'Costo' }} (opcional)</span><input type="number" inputmode="decimal" [(ngModel)]="H.costo" placeholder="$"></label>
+                      </div>
+                      <label class="vx-campo"><span>{{ C.nota }}</span><textarea [rows]="C.ops.length ? 2 : 3" [(ngModel)]="H.detalle" maxlength="900" [placeholder]="C.ej"></textarea></label>
+                    </ng-container>
                   </ng-container>
 
                   <ng-container *ngIf="H.tipo==='doc'">
@@ -13797,8 +13804,14 @@ export class AppComponent {
     } else if (H.tipo === 'mant') {
       if (!H.mtipo) { H.error = 'Toca qué se le hizo.'; return; }
       if (!H.fecha) { H.error = 'Elige la fecha.'; return; }
-      req = this.http.post(base + '/mantenimientos', { tipo: H.mtipo, fecha: H.fecha, km: H.km ?? null, km_proximo: H.mtipo === 'AFINACION' ? (H.km_proximo ?? null) : null,
-                                                    fecha_proxima: H.mtipo === 'AFINACION' ? (H.fecha_proxima || null) : null, costo: H.costo ?? null, detalle: H.detalle || null });
+      const C = this.vhFormMant[H.mtipo], nota = String(H.detalle || '').trim();
+      if (C.notaObligatoria && !nota) { H.error = H.mtipo === 'SINIESTRO' ? 'Cuenta brevemente qué pasó.' : 'Escribe qué se le hizo.'; return; }
+      if (!H.ops.length && !nota) { H.error = 'Toca al menos una opción o escríbelo en las notas.'; return; }
+      // Lo elegido se guarda como texto en el detalle, así se ve igual en el historial
+      const detalle = [H.ops.join(', '), ...C.extras.filter((x: any) => String(H.extras[x.n] || '').trim()).map((x: any) => x.n + ': ' + String(H.extras[x.n]).trim()), nota]
+        .filter(Boolean).join('\n');
+      req = this.http.post(base + '/mantenimientos', { tipo: H.mtipo, fecha: H.fecha, km: C.km ? (H.km ?? null) : null, km_proximo: H.mtipo === 'AFINACION' ? (H.km_proximo ?? null) : null,
+                                                    fecha_proxima: H.mtipo === 'AFINACION' ? (H.fecha_proxima || null) : null, costo: H.costo ?? null, detalle });
       mensaje = 'Mantenimiento registrado';
     } else if (H.tipo === 'doc') {
       if (!H.archivo) { H.error = 'Elige el archivo.'; return; }
@@ -14151,9 +14164,34 @@ export class AppComponent {
     });
   }
 
+  // Cada tipo de mantenimiento pide lo suyo
+  readonly vhFormMant: Record<string, any> = {
+    AFINACION: { km: true, pregunta: '¿Qué incluyó?', ops: ['Cambio de aceite', 'Filtro de aceite', 'Filtro de aire', 'Filtro de gasolina', 'Bujías', 'Anticongelante', 'Revisión general'],
+                 extras: [{ n: 'Taller', ej: 'Ej. Agencia' }], nota: 'Notas (opcional)', ej: 'Ej. Servicio de los 60,000 km' },
+    ELECTRICO: { km: true, pregunta: '¿Qué se revisó o cambió?', ops: ['Batería', 'Alternador', 'Marcha', 'Luces', 'Fusibles', 'Sensores', 'Aire acondicionado'],
+                 extras: [{ n: 'Taller', ej: 'Ej. Eléctrico automotriz' }, { n: 'Garantía', ej: 'Ej. Batería, 12 meses' }], nota: 'Notas (opcional)', ej: 'Ej. No encendía por las mañanas' },
+    FRENOS: { km: true, pregunta: '¿Qué se revisó o cambió?', ops: ['Balatas delanteras', 'Balatas traseras', 'Discos', 'Tambores', 'Líquido de frenos', 'Amortiguadores', 'Rótulas', 'Dirección'],
+              extras: [{ n: 'Taller', ej: 'Ej. Frenos y suspensión' }], nota: 'Notas (opcional)', ej: 'Ej. Rechinaba al frenar' },
+    LLANTAS: { km: true, pregunta: '¿Qué se hizo?', ops: ['Llantas nuevas', 'Rotación', 'Alineación', 'Balanceo', 'Ponchadura'],
+               extras: [{ n: 'Cuántas llantas', ej: 'Ej. 4' }, { n: 'Marca y medida', ej: 'Ej. 265/65 R17' }], nota: 'Notas (opcional)', ej: 'Ej. Se cambiaron las dos delanteras' },
+    HOJALATERIA: { km: false, pregunta: '¿Qué se reparó?', ops: ['Golpe', 'Rayón', 'Pintura', 'Defensa', 'Puerta', 'Cofre', 'Cristal', 'Espejo'],
+                   extras: [{ n: 'Parte de la unidad', ej: 'Ej. Lado derecho, atrás' }, { n: 'Taller', ej: 'Ej. Hojalatería' }], nota: 'Notas (opcional)', ej: 'Ej. Se pintó la puerta completa' },
+    LIMPIEZA: { km: false, pregunta: '¿Qué tipo de limpieza?', ops: ['Lavado exterior', 'Interior', 'Lavado de motor', 'Vestiduras', 'Encerado', 'Desinfección'],
+                extras: [{ n: 'Lugar', ej: 'Ej. Autolavado' }], nota: 'Notas (opcional)', ej: 'Ej. Quedó una mancha en el asiento' },
+    SINIESTRO: { km: false, fecha: '¿Cuándo pasó?', pregunta: '¿Qué tipo de siniestro?', ops: ['Choque', 'Robo', 'Robo de partes', 'Cristal roto', 'Daño por clima'],
+                 extras: [{ n: 'Lugar', ej: 'Ej. Carretera Celaya - Querétaro' }, { n: 'No. de siniestro', ej: 'El que dio la aseguradora' }],
+                 costo: 'Deducible o costo', nota: '¿Qué pasó?', ej: 'Ej. Le pegaron por atrás en un alto', notaObligatoria: true },
+    OTRO: { km: true, pregunta: '', ops: [], extras: [], nota: '¿Qué se le hizo?', ej: 'Ej. Se cambiaron los tapetes', notaObligatoria: true }
+  };
+  vhElegirMant(H: any, tipo: string): void {
+    if (H.mtipo === tipo) return;
+    H.mtipo = tipo; H.ops = []; H.extras = {}; H.error = '';
+  }
+  vhOpMant(H: any, o: string): void { H.ops = H.ops.includes(o) ? H.ops.filter((x: string) => x !== o) : [...H.ops, o]; H.error = ''; }
+
   vhHojaMant(F: any): void {
     this.vhHoja = { tipo: 'mant', idVehiculo: F.id_vehiculo, placas: F.placas, titulo: 'Registrar mantenimiento', texto: '¿Qué se le hizo?',
-                    mtipo: 'AFINACION', fecha: this.fechaMasDias(0), km: F.km_actual ?? null, km_proximo: null, fecha_proxima: this.fechaMasMeses(6), costo: null, detalle: '', boton: 'Guardar' };
+                    mtipo: 'AFINACION', fecha: this.fechaMasDias(0), km: F.km_actual ?? null, km_proximo: null, fecha_proxima: this.fechaMasMeses(6), costo: null, detalle: '', ops: [], extras: {}, boton: 'Guardar' };
   }
 
   vhBorrarMant(F: any, r: any): void {
