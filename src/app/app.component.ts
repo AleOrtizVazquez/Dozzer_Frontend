@@ -14000,7 +14000,7 @@ export class AppComponent {
   // ----- Expediente: mantenimiento, papeles, fotos y préstamos -----
 
   readonly vhTiposDoc = [
-    { k: 'TARJETA', n: 'Tarjeta de circulación' }, { k: 'LICENCIA', n: 'Licencia de manejo' }, { k: 'POLIZA', n: 'Póliza de seguro' },
+    { k: 'TARJETA', n: 'Tarjeta de circulación' }, { k: 'FACTURA', n: 'Factura del vehículo' }, { k: 'LICENCIA', n: 'Licencia de manejo' }, { k: 'POLIZA', n: 'Póliza de seguro' },
     { k: 'VERIFICACION', n: 'Verificación' }, { k: 'TENENCIA', n: 'Tenencia / refrendo' }
   ];
   readonly vhPosFoto = [{ k: 'frente', n: 'Frente' }, { k: 'atras', n: 'Atrás' }, { k: 'izquierda', n: 'Lado izquierdo' }, { k: 'derecha', n: 'Lado derecho' }];
