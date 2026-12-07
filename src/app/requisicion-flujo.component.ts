@@ -81,6 +81,7 @@ async function copiar(t: string): Promise<boolean> {
 
       <ng-container *ngIf="puede('enlace')">
         <h3>Falta la firma de {{ r.estado==='EN_JEFE' ? d.nombreJefe : d.nombreDireccion }}</h3>
+        <p *ngIf="r.estado==='EN_DIRECCION'">{{ d.nombreJefe }} ya autorizó y desde su pantalla se la pasa a Dirección. Usa este botón solo si hace falta reenviarla.</p>
         <ng-container *ngIf="enlace; else sinEnlace">
           <p *ngIf="res.correoEnviado">El enlace se está enviando a su correo. También puedes copiarlo.</p>
           <p *ngIf="!res.correoEnviado">Mándale su enlace personal por WhatsApp. Vence en 7 días.</p>
@@ -92,7 +93,7 @@ async function copiar(t: string): Promise<boolean> {
             <a class="b claro" style="text-decoration:none" [href]="enlace + '&equipo=prestado'" target="_blank" rel="noopener">Firmar en este equipo con su PIN</a>
           </div>
         </ng-container>
-        <ng-template #sinEnlace><button class="b" [disabled]="ocupado" (click)="hacer('enlace')">Preparar enlace para WhatsApp</button></ng-template>
+        <ng-template #sinEnlace><button class="b" [disabled]="ocupado" (click)="hacer('enlace')">{{ r.estado==='EN_DIRECCION' ? 'Reenviar a Dirección' : 'Preparar enlace para WhatsApp' }}</button></ng-template>
         <div style="margin-top:10px"><button class="b claro" [disabled]="ocupado" (click)="abrir('regresar')">Regresar a revisión</button></div>
       </ng-container>
 
@@ -192,6 +193,8 @@ export class RequisicionPasosComponent implements OnChanges {
   puede(a: string): boolean { return (this.r?.acciones || []).includes(a); }
 
   ngOnChanges(c: SimpleChanges): void {
+    const antes = c['r']?.previousValue;
+    if (antes && antes.estado !== this.r.estado && !this.r.resultado?.enlace) this.enlace = '';
     if (c['r'] && this.puede('enviar') && !this.firmantes) this.cargarFirmantes();
   }
 

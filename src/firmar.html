@@ -15,6 +15,9 @@
   <p class="error" id="error" role="alert" hidden></p>
   <p class="bien" id="bien" role="status" hidden></p>
 
+  <!-- Cadena de mando: el jefe ya autorizó y la pasa a Dirección -->
+  <section class="tarjeta" id="siguiente" hidden></section>
+
   <!-- Primera vez -->
   <form id="registro" hidden novalidate>
     <section class="tarjeta">
@@ -150,6 +153,12 @@
     $('motivo').value = '';
     await cargar();
     bien(texto);
+    const sig = r.siguientes || [], yoNombre = yo.nombre;
+    $('siguiente').hidden = !sig.length;
+    $('siguiente').innerHTML = '<h2>Falta un paso: envíala a Alta Dirección</h2>' + sig.map(s => {
+      const msj = 'Hola, ' + s.nombre + '. ' + yoNombre + ' ya autorizó ' + s.folios.join(', ') + ' y sigue tu validación en DOZZER.\n\nRevisa y decide aquí (enlace personal, vence en 7 días):\n' + location.origin + '/firmar.html#t=' + s.enlace;
+      return `<p class="nota">${esc(s.folios.join(', '))} pasa a <b>${esc(s.nombre)}</b>.</p><a class="btn verde" style="display:grid;place-items:center;text-decoration:none;margin-bottom:9px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msj)}">Enviar a ${esc(s.nombre)} por WhatsApp</a>`;
+    }).join('');
     scrollTo(0, 0);
   }
 
