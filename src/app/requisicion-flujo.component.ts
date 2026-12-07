@@ -27,6 +27,7 @@ const ESTILOS = `
   .b{border:0;border-radius:11px;background:#244c78;color:#fff;font-weight:700;font-size:14px;padding:11px 16px}
   .b.claro{background:#fff;color:#244c78;border:1.5px solid #b9cbe0}
   .b.rojo{background:#fff;color:#b23c45;border:1.5px solid #e6b9bd}
+  .b.wa{background:#1d7a4f;text-decoration:none}
   .fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   .dos{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
   .err{background:#fdecee;color:#9b2c35;border-radius:10px;padding:10px 12px;font-size:14px;font-weight:600}
@@ -38,6 +39,9 @@ const ESTILOS = `
 function mensaje(e: any): string {
   return e?.error?.error || (e?.status === 0 ? 'No hay conexión con el servidor.' : 'No se pudo completar. Inténtalo otra vez.');
 }
+
+// Abre WhatsApp con el mensaje escrito; quien lo envía elige el contacto
+function enlaceWhatsapp(texto: string): string { return 'https://wa.me/?text=' + encodeURIComponent(texto); }
 
 async function copiar(t: string): Promise<boolean> {
   try { await navigator.clipboard.writeText(t); return true; } catch { return false; }
@@ -79,15 +83,16 @@ async function copiar(t: string): Promise<boolean> {
         <h3>Falta la firma de {{ r.estado==='EN_JEFE' ? d.nombreJefe : d.nombreDireccion }}</h3>
         <ng-container *ngIf="enlace; else sinEnlace">
           <p *ngIf="res.correoEnviado">El enlace se está enviando a su correo. También puedes copiarlo.</p>
-          <p *ngIf="!res.correoEnviado">Mándale este enlace personal. Vence en 7 días.</p>
+          <p *ngIf="!res.correoEnviado">Mándale su enlace personal por WhatsApp. Vence en 7 días.</p>
           <p class="aviso" *ngIf="!res.registrado">Todavía no registra su firma: también necesita el código de activación que da el administrador.</p>
           <input [value]="enlace" readonly aria-label="Enlace para firmar" (focus)="$any($event.target).select()">
           <div class="fila" style="margin-top:10px">
-            <button class="b" (click)="copiarEnlace()">{{ copiado ? 'Copiado ✓' : 'Copiar enlace' }}</button>
+            <a class="b wa" [href]="whatsapp" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+            <button class="b claro" (click)="copiarEnlace()">{{ copiado ? 'Copiado ✓' : 'Copiar enlace' }}</button>
             <a class="b claro" style="text-decoration:none" [href]="enlace + '&equipo=prestado'" target="_blank" rel="noopener">Firmar en este equipo con su PIN</a>
           </div>
         </ng-container>
-        <ng-template #sinEnlace><button class="b" [disabled]="ocupado" (click)="hacer('enlace')">Generar enlace para enviar</button></ng-template>
+        <ng-template #sinEnlace><button class="b" [disabled]="ocupado" (click)="hacer('enlace')">Preparar enlace para WhatsApp</button></ng-template>
         <div style="margin-top:10px"><button class="b claro" [disabled]="ocupado" (click)="abrir('regresar')">Regresar a revisión</button></div>
       </ng-container>
 
@@ -225,6 +230,12 @@ export class RequisicionPasosComponent implements OnChanges {
     });
   }
 
+  get whatsapp(): string {
+    const que = (this.d.partidas || []).slice(0, 3).map((p: any) => p.cantidad + ' ' + p.unidad + ' ' + p.descripcion).join(', ') + ((this.d.partidas || []).length > 3 ? '…' : '');
+    return enlaceWhatsapp('Hola, ' + this.res.firmante + '. Tienes una requisición por validar en DOZZER.\n\n' + this.r.folio + ' · ' + this.d.solicitante + '\n' + que
+      + '\n\nRevísala y decide aquí (enlace personal, vence en 7 días):\n' + this.enlace);
+  }
+
   async copiarEnlace(): Promise<void> { this.copiado = await copiar(this.enlace); }
 }
 
@@ -242,9 +253,8 @@ export class RequisicionPasosComponent implements OnChanges {
       <p>El código se muestra solo esta vez. Dáselo en persona o por llamada, <b>nunca junto con el enlace</b>. Ambos vencen en 7 días.</p>
       <p>Código: <b class="cod">{{ nuevo.codigo }}</b></p>
       <label>Enlace para registrarse<input [value]="nuevo.enlace" readonly (focus)="$any($event.target).select()"></label>
-      <div class="fila"><button class="b" (click)="copiarNuevo()">{{ nuevo.copiado ? 'Copiado ✓' : 'Copiar enlace' }}</button><button class="b claro" (click)="nuevo=null">Listo</button></div>
+      <div class="fila"><a class="b wa" [href]="nuevo.whatsapp" target="_blank" rel="noopener">Enviar enlace por WhatsApp</a><button class="b claro" (click)="copiarNuevo()">{{ nuevo.copiado ? 'Copiado ✓' : 'Copiar enlace' }}</button><button class="b claro" (click)="nuevo=null">Listo</button></div>
     </div>
-    <p class="aviso" *ngIf="!c.correoActivo">El correo automático no está configurado: quien revisa copia el enlace desde la requisición y lo envía.</p>
 
     <div class="caja">
       <h3>Quién firma (sin usuario)</h3>
@@ -323,7 +333,10 @@ export class RequisicionConfigComponent implements OnInit {
   codigo(f: any): void {
     this.pedir(async () => {
       const r: any = await firstValueFrom(this.http.post(this.url + '/firmantes/' + f.id_firmante + '/codigo', {}));
-      this.nuevo = { nombre: f.nombre, codigo: r.codigo, enlace: location.origin + '/firmar.html#t=' + r.enlace };
+      const enlace = location.origin + '/firmar.html#t=' + r.enlace;
+      // El código NO va en el mensaje: se da en persona o por llamada
+      this.nuevo = { nombre: f.nombre, codigo: r.codigo, enlace, whatsapp: enlaceWhatsapp('Hola, ' + f.nombre + '. Registra tu firma en DOZZER para validar requisiciones (enlace personal, vence en 7 días):\n' + enlace
+        + '\n\nTe pedirá un código de activación que te daremos en persona o por llamada.') };
       return firstValueFrom(this.http.get(this.url));
     });
   }
