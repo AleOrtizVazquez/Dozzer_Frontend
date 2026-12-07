@@ -1,0 +1,50 @@
+/* Páginas sin usuario: pedir.html y firmar.html */
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#f4f6fa;color:#14243a;font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:#17263d;color:#fff;padding:calc(16px + env(safe-area-inset-top)) 18px 16px}
+header div{max-width:620px;margin:auto}
+header img{height:24px;display:block;margin-bottom:10px}
+h1{font-size:22px;margin:0}
+header p{margin:4px 0 0;color:#c9d5e5;font-size:15px}
+main{max-width:620px;margin:auto;padding:16px 14px calc(40px + env(safe-area-inset-bottom))}
+.tarjeta{background:#fff;border:1px solid #e3e9f1;border-radius:16px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 12px}
+label{display:block;font-size:14px;font-weight:700;color:#41546b;margin-bottom:12px}
+input,select,textarea{display:block;width:100%;margin-top:5px;padding:12px;border:1.5px solid #d5deea;border-radius:11px;background:#fff;color:#14243a;font:inherit;font-size:16px}
+input:focus,select:focus,textarea:focus{outline:3px solid #cfe0f5;border-color:#244c78}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:inherit;cursor:pointer}
+.btn{width:100%;min-height:52px;border:0;border-radius:13px;background:#244c78;color:#fff;font-weight:700;font-size:17px;padding:10px 16px}
+.btn:disabled{opacity:.55;cursor:wait}
+.btn.verde{background:#1d7a4f}
+.btn.claro{background:#fff;color:#244c78;border:1.5px solid #b9cbe0}
+.btn.rojo{background:#fff;color:#b23c45;border:1.5px solid #e6b9bd}
+.btn+.btn{margin-top:9px}
+.enlace{border:0;background:none;color:#244c78;font-weight:700;padding:8px 0;font-size:15px}
+.nota{font-size:14px;color:#5d6d82;margin:0 0 12px}
+.error{background:#fdecee;color:#9b2c35;border-radius:12px;padding:12px 14px;margin:0 0 14px;font-weight:600}
+.bien{background:#e8f6ee;color:#1d6a45;border-radius:12px;padding:12px 14px;margin:0 0 14px;font-weight:600}
+.item{border:1.5px solid #e3e9f1;border-radius:13px;padding:12px;margin-bottom:10px}
+.item .quitar{float:right;border:0;background:none;color:#b23c45;font-weight:700;padding:0 0 6px 10px}
+.pad{position:relative;border:1.5px dashed #b5c3d5;border-radius:12px;background:#fbfcfd}
+.pad canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}
+.pad span{position:absolute;inset:0;display:grid;place-items:center;color:#8d9aab;pointer-events:none}
+.pad button{position:absolute;top:6px;right:6px;border:0;border-radius:8px;background:#eef1f5;color:#41546b;padding:6px 11px;font-size:13px;font-weight:700}
+.subir{margin:10px 0 0;color:#244c78;text-decoration:underline;cursor:pointer}
+.pin{letter-spacing:.5em;text-align:center;font-size:24px;font-weight:700}
+.folio{font-size:34px;font-weight:800;margin:4px 0}
+.estado{display:inline-block;border-radius:999px;background:#e5eef8;color:#244c78;padding:3px 10px;font-size:13px;font-weight:700}
+.req{display:block}
+.req>div:first-child{display:flex;gap:10px;align-items:center}
+.req input[type=checkbox]{width:24px;height:24px;margin:0;flex:none}
+.req ul{list-style:none;padding:0;margin:12px 0}
+.req li{display:flex;justify-content:space-between;gap:12px;border-top:1px solid #edf1f6;padding:9px 0}
+.req li small{display:block;color:#6b7a8d}
+.req li b:last-child{white-space:nowrap}
+.req dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;margin:0;font-size:15px}
+.req dt{color:#6b7a8d}
+.req dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.req img{display:block;max-width:100%;max-height:320px;border-radius:12px;margin-top:12px}
+@media(max-width:420px){.dos{grid-template-columns:1fr;gap:0}}

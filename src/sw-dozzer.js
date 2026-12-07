@@ -4,7 +4,7 @@
 // - Recibe los avisos (Web Push) aunque la app esté cerrada.
 // Los datos (API en Render) y las fotos (Cloudinary) no pasan por aquí: los maneja la app.
 
-const CACHE = 'dozzer-app-v3';
+const CACHE = 'dozzer-app-v4';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil((async () => {
@@ -19,7 +19,8 @@ self.addEventListener('fetch', e => {
   if (url.origin !== self.location.origin) return;
   // Las páginas sueltas (manual, emergencia, etiqueta) se guardan con su propio nombre;
   // solo la app principal (cualquier otra ruta) usa la llave '/'.
-  const pagina = /\/[^/]+\.html$/i.test(url.pathname) && !/\/index\.html$/i.test(url.pathname);
+  // (Cloudflare las sirve sin ".html", por eso también se reconocen por nombre)
+  const pagina = (/\/[^/]+\.html$/i.test(url.pathname) && !/\/index\.html$/i.test(url.pathname)) || /^\/(manual|emergencia|etiqueta|pedir|firmar)$/.test(url.pathname);
   const llave = req.mode === 'navigate' && !pagina ? '/' : (pagina ? url.origin + url.pathname : req);
   e.respondWith((async () => {
     try {

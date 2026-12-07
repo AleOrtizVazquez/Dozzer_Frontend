@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17263d">
+<meta name="robots" content="noindex">
+<title>Solicitar material o equipo · DOZZER</title>
+<link rel="stylesheet" href="/publico.css?v=1">
+</head>
+<body>
+<header><div><img src="/logo-dozzer-blanco.png" alt="DOZZER"><h1>Solicitar material o equipo</h1><p id="sede">Cargando…</p></div></header>
+<main>
+  <p class="error" id="error" role="alert" hidden></p>
+  <section id="listo" class="tarjeta" hidden>
+    <p class="nota">Tu solicitud se envió. Guarda tu folio:</p>
+    <p class="folio" id="folio"></p>
+    <p>Primero la revisan en tu sede y después la validan. En esta misma página puedes ver cómo va.</p>
+    <button class="btn claro" id="otra">Hacer otra solicitud</button>
+  </section>
+  <form id="forma" hidden novalidate>
+    <section class="tarjeta">
+      <h2>1. ¿Quién lo pide?</h2>
+      <label>Nombre completo<input id="nombre" maxlength="120" autocomplete="name"></label>
+      <div class="dos">
+        <label>Área<select id="area"></select></label>
+        <label>Cargo<input id="cargo" maxlength="80"></label>
+      </div>
+      <label id="otraArea" hidden>¿Cuál área?<input id="areaTexto" maxlength="80"></label>
+      <div class="dos">
+        <label>Proyecto u obra (si aplica)<input id="proyecto" maxlength="120"></label>
+        <label>Núm. de empleado (opcional)<input id="numero" maxlength="20"></label>
+      </div>
+    </section>
+    <section class="tarjeta">
+      <h2>2. ¿Qué necesitas?</h2>
+      <div id="items"></div>
+      <button type="button" class="enlace" id="agregar">+ Agregar otra cosa</button>
+      <label>¿Para qué se va a usar?<textarea id="motivo" rows="3" maxlength="300"></textarea></label>
+      <label>¿Para cuándo?<input id="fecha" type="date"></label>
+      <label>Foto de referencia (opcional)<input id="foto" type="file" accept="image/*"></label>
+    </section>
+    <section class="tarjeta">
+      <h2>3. Tu firma</h2>
+      <div id="firma"></div>
+    </section>
+    <button class="btn" id="enviar">Enviar solicitud</button>
+  </form>
+  <section class="tarjeta" id="mias" style="margin-top:14px" hidden><h2>Mis solicitudes en este celular</h2><div id="lista"></div></section>
+</main>
+<script src="/publico.js?v=1"></script>
+<script>
+(async function () {
+  const { api, esc, $, firma, leerImagen } = DZ;
+  const codigo = new URLSearchParams(location.search).get('s') || '';
+  const CATS = [['ECA', 'Cómputo'], ['MEO', 'Mobiliario y oficina'], ['MI', 'Material o insumo'], ['H', 'Herramienta'], ['ME', 'Máquinas y equipos'], ['ET', 'Transporte'], ['AM', 'Mercancía'], ['O', 'Otro']];
+  const UNIDADES = [['PZA', 'Piezas'], ['CAJA', 'Cajas'], ['PAQ', 'Paquetes'], ['JGO', 'Juegos'], ['KG', 'Kilos'], ['LT', 'Litros'], ['MT', 'Metros'], ['ROLLO', 'Rollos'], ['SERV', 'Servicio']];
+  const ESTADOS = { POR_REVISAR: 'En revisión de la sede', EN_JEFE: 'Espera al jefe de proyecto', EN_DIRECCION: 'Espera a Dirección', EN_COMPRAS: 'Aprobada, en Compras', CONSULTA_STOCK: 'Aprobada, revisando existencia', POR_COMPRAR: 'Aprobada, por comprar', COMPRADA: 'Comprada, en camino', SURTIDA: 'Se surte de existencia', RECIBIDA: 'Ya llegó', RECHAZADA: 'Rechazada', CANCELADA: 'Cancelada' };
+  const ops = l => l.map(([v, t]) => `<option value="${v}">${esc(t)}</option>`).join('');
+  const error = t => { $('error').textContent = t || ''; $('error').hidden = !t; if (t) $('error').scrollIntoView({ block: 'center' }); };
+  const leer = k => { try { return JSON.parse(localStorage.getItem(k)) || null; } catch (_) { return null; } };
+  const guardar = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* navegación privada */ } };
+  let pad = firma($('firma'));
+
+  function agregar() {
+    if ($('items').children.length >= 30) return;
+    const d = document.createElement('div');
+    d.className = 'item';
+    d.innerHTML = `<button type="button" class="quitar">Quitar</button><label>Descripción<input class="desc" maxlength="160" placeholder="Ej. Taladro inalámbrico de 1/2"></label>
+      <div class="dos"><label>Cantidad<input class="cant" type="number" min="1" step="any" value="1" inputmode="decimal"></label><label>Unidad<select class="uni">${ops(UNIDADES)}</select></label></div>
+      <label>Tipo<select class="cat"><option value="">Elige el tipo</option>${ops(CATS)}</select></label>
+      <label>Marca, medida u otro detalle (opcional)<input class="obs" maxlength="160"></label>`;
+    d.querySelector('.quitar').onclick = () => { if ($('items').children.length > 1) d.remove(); };
+    $('items').append(d);
+  }
+
+  async function mias() {
+    const l = leer('dozzer_mis_rq') || [];
+    const filas = await Promise.all(l.slice(0, 10).map(t => api('/seguimiento', { token: t }).catch(() => null)));
+    const ok = filas.filter(Boolean);
+    $('mias').hidden = !ok.length;
+    $('lista').innerHTML = ok.map(r => `<div class="item"><b>${esc(r.folio)}</b> <span class="estado">${esc(ESTADOS[r.estado] || r.estado)}</span><br>${esc(r.resumen)}${r.motivoRechazo ? '<br><small>Motivo: ' + esc(r.motivoRechazo) + '</small>' : ''}</div>`).join('');
+  }
+
+  async function fotoReducida() {
+    const a = $('foto').files[0];
+    if (!a) return null;
+    const i = await leerImagen(a), k = Math.min(1, 1200 / Math.max(i.width, i.height)), c = document.createElement('canvas');
+    c.width = Math.round(i.width * k); c.height = Math.round(i.height * k);
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+    for (const q of [.75, .5, .3]) { const s = c.toDataURL('image/jpeg', q); if (s.length < 950000) return s; }
+    throw new Error('La foto es muy pesada; toma otra.');
+  }
+
+  $('agregar').onclick = agregar;
+  $('area').onchange = () => { $('otraArea').hidden = $('area').value !== '__otra'; };
+  $('otra').onclick = () => { $('listo').hidden = true; $('forma').hidden = false; scrollTo(0, 0); };
+  $('forma').onsubmit = async e => {
+    e.preventDefault();
+    error('');
+    const v = id => $(id).value.trim();
+    const area = v('area') === '__otra' ? v('areaTexto') : v('area');
+    const partidas = [...$('items').children].map(d => ({ descripcion: d.querySelector('.desc').value.trim(), cantidad: +d.querySelector('.cant').value, unidad: d.querySelector('.uni').value, categoria: d.querySelector('.cat').value, observaciones: d.querySelector('.obs').value.trim() })).filter(p => p.descripcion);
+    const sinTipo = partidas.find(p => !p.categoria), img = pad.valor();
+    const falta = v('nombre').length < 5 ? 'Escribe tu nombre completo.' : !area ? 'Elige tu área.' : !v('cargo') ? 'Escribe tu cargo.' : !partidas.length ? 'Describe qué necesitas.'
+      : sinTipo ? 'Elige el tipo de "' + sinTipo.descripcion + '".' : partidas.some(p => !(p.cantidad > 0)) ? 'Revisa las cantidades.' : !v('motivo') ? 'Cuéntanos para qué se va a usar.' : !v('fecha') ? 'Elige para cuándo lo necesitas.' : !img ? 'Falta tu firma.' : '';
+    if (falta) return error(falta);
+    $('enviar').disabled = true; $('enviar').textContent = 'Enviando…';
+    try {
+      const r = await api('/qr/' + encodeURIComponent(codigo), { nombre: v('nombre'), numeroEmpleado: v('numero'), area, cargo: v('cargo'), proyecto: v('proyecto'), motivo: v('motivo'), fechaRequerida: v('fecha'), partidas, firma: img, foto: await fotoReducida() });
+      guardar('dozzer_mis_rq', [r.seguimiento, ...(leer('dozzer_mis_rq') || [])].slice(0, 10));
+      $('folio').textContent = r.folio;
+      $('forma').hidden = true; $('listo').hidden = false;
+      $('items').innerHTML = ''; agregar(); $('motivo').value = ''; $('foto').value = ''; pad = firma($('firma'));
+      scrollTo(0, 0);
+      mias();
+    } catch (x) { error(x.message); }
+    $('enviar').disabled = false; $('enviar').textContent = 'Enviar solicitud';
+  };
+
+  agregar();
+  const hoy = new Date(); hoy.setMinutes(hoy.getMinutes() - hoy.getTimezoneOffset());
+  $('fecha').min = hoy.toISOString().slice(0, 10);
+  mias();
+  try {
+    const q = await api('/qr/' + encodeURIComponent(codigo || '-'));
+    $('sede').textContent = 'Sede ' + q.sede;
+    $('area').innerHTML = '<option value="">Elige tu área</option>' + ops(q.areas.map(a => [esc(a), a])) + '<option value="__otra">Otra…</option>';
+    $('forma').hidden = false;
+  } catch (x) { $('sede').textContent = ''; error(x.message); }
+})();
+</script>
+</body>
+</html>

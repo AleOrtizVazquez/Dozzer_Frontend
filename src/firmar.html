@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17263d">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Validar requisiciones · DOZZER</title>
+<link rel="stylesheet" href="/publico.css?v=1">
+</head>
+<body>
+<header><div><img src="/logo-dozzer-blanco.png" alt="DOZZER"><h1 id="titulo">Validar requisiciones</h1><p id="quien">Cargando…</p></div></header>
+<main>
+  <p class="error" id="error" role="alert" hidden></p>
+  <p class="bien" id="bien" role="status" hidden></p>
+
+  <!-- Primera vez -->
+  <form id="registro" hidden novalidate>
+    <section class="tarjeta">
+      <h2>1. Código de activación</h2>
+      <p class="nota">Te lo da el administrador de DOZZER, en persona o por llamada.</p>
+      <label>Código<input id="codigo" maxlength="12" autocapitalize="characters" autocomplete="off" spellcheck="false"></label>
+    </section>
+    <section class="tarjeta">
+      <h2>2. Tu firma</h2>
+      <p class="nota">Solo la registras esta vez. Se pondrá en las requisiciones que apruebes.</p>
+      <div id="firma"></div>
+    </section>
+    <section class="tarjeta">
+      <h2>3. Crea tu PIN</h2>
+      <p class="nota">6 números. Lo usarás en computadora o si falla tu huella. No lo compartas.</p>
+      <div class="dos">
+        <label>PIN<input class="pin" id="pin1" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
+        <label>Repite tu PIN<input class="pin" id="pin2" type="password" inputmode="numeric" maxlength="6" autocomplete="new-password"></label>
+      </div>
+    </section>
+    <button class="btn" id="activar">Registrar mi firma</button>
+  </form>
+
+  <!-- Huella en este celular -->
+  <form id="huella" class="tarjeta" hidden novalidate>
+    <h2>Usa tu huella o rostro la próxima vez</h2>
+    <p class="nota">Hazlo solo si este celular es <b>tuyo</b>: quien pueda desbloquearlo podrá firmar por ti.</p>
+    <label id="pinHuella">Tu PIN<input class="pin" id="pin3" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+    <button class="btn" id="activarHuella">Activar huella o rostro</button>
+    <button type="button" class="btn claro" id="ahoraNo">Ahora no</button>
+  </form>
+
+  <div id="pendientes"></div>
+
+  <!-- Decidir -->
+  <section class="tarjeta" id="decidir" hidden>
+    <div id="botones">
+      <button class="btn verde" id="aprobar">Aprobar</button>
+      <button class="btn rojo" id="rechazar">No aprobar</button>
+    </div>
+    <label id="cajaMotivo" hidden>¿Por qué no se aprueba?<textarea id="motivo" rows="3" maxlength="300"></textarea></label>
+    <form id="confirmar" hidden novalidate>
+      <button type="button" class="btn" id="conHuella">Confirmar con huella o rostro</button>
+      <label style="margin-top:14px">O confirma con tu PIN<input class="pin" id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
+      <button class="btn claro" id="conPin">Confirmar con PIN</button>
+      <button type="button" class="enlace" id="atras">Atrás</button>
+    </form>
+  </section>
+  <button class="enlace" id="abrirHuella" hidden>Activar huella o rostro en este celular</button>
+</main>
+<script src="/publico.js?v=1"></script>
+<script>
+(async function () {
+  const { api, esc, $, firma, fecha } = DZ;
+  const hash = new URLSearchParams(location.hash.slice(1));
+  const token = hash.get('t') || '';
+  // Equipo prestado (lo abrió el revisor): aquí nunca se ofrece registrar la huella
+  const prestado = hash.get('equipo') === 'prestado';
+  // Otro enlace abierto en la misma pestaña
+  addEventListener('hashchange', () => location.reload());
+
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const error = t => { $('error').textContent = t || ''; $('error').hidden = !t; if (t) $('error').scrollIntoView({ block: 'center' }); };
+  const bien = t => { $('bien').textContent = t || ''; $('bien').hidden = !t; };
+  const puedeHuella = !prestado && !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
+  let yo = null, aprobando = true, pinReciente = '', ocupado = false;
+  const pad = firma($('firma'), true);
+
+  // Evita dobles toques y muestra los errores
+  async function hacer(f) {
+    if (ocupado) return;
+    ocupado = true; error('');
+    document.querySelectorAll('main button').forEach(b => { b.disabled = true; });
+    try { await f(); }
+    catch (x) {
+      error(x.name === 'NotAllowedError' || x.name === 'AbortError' ? 'No se confirmó la huella. Inténtalo otra vez o usa tu PIN.' : x.name === 'InvalidStateError' ? 'Este celular ya tiene tu huella registrada.' : x.message);
+      if (x.estado === 409) { await cargar().catch(() => {}); }
+    }
+    ocupado = false;
+    document.querySelectorAll('main button').forEach(b => { b.disabled = false; });
+    contar();
+  }
+
+  const elegidas = () => [...document.querySelectorAll('[data-id]:checked')].map(c => ({ id: +c.dataset.id, version: +c.dataset.version }));
+
+  function contar() {
+    const n = elegidas().length, total = yo ? yo.pendientes.length : 0;
+    if (ocupado) return;
+    $('aprobar').disabled = $('rechazar').disabled = !n;
+    $('aprobar').textContent = total > 1 ? 'Aprobar (' + n + ')' : 'Aprobar';
+    $('rechazar').textContent = total > 1 ? 'No aprobar (' + n + ')' : 'No aprobar';
+  }
+
+  function tarjeta(r) {
+    const dato = (t, v) => v ? `<dt>${t}</dt><dd>${esc(v)}</dd>` : '';
+    const marcada = yo.pendientes.length === 1 || r.id === yo.actual || !yo.pendientes.some(p => p.id === yo.actual);
+    return `<section class="tarjeta req"><div><input type="checkbox" aria-label="Elegir ${esc(r.folio)}" data-id="${+r.id}" data-version="${+r.version}" ${marcada ? 'checked' : ''}><h2 style="margin:0">${esc(r.folio)} · ${esc(r.solicitante)}</h2></div>
+      <ul>${r.partidas.map(p => `<li><span><b>${esc(p.descripcion)}</b>${p.observaciones ? '<small>' + esc(p.observaciones) + '</small>' : ''}</span><b>${esc(p.cantidad)} ${esc(p.unidad)}</b></li>`).join('')}</ul>
+      <dl>${dato('Para qué', r.motivo)}${dato('Proyecto', r.proyecto)}${dato('Para el', fecha(r.fechaRequerida))}${dato('Área', r.area)}${dato('Sede', r.sede)}${dato('Revisó', r.reviso)}${dato('Autorizó', r.autorizo)}</dl>
+      ${r.foto ? `<img src="${esc(r.foto)}" alt="Foto de referencia">` : ''}</section>`;
+  }
+
+  async function cargar() {
+    yo = await api('/firmas/abrir', { token });
+    $('quien').textContent = yo.nombre + (yo.cargo ? ' · ' + yo.cargo : '');
+    $('titulo').textContent = yo.registrado ? 'Validar requisiciones' : 'Registra tu firma';
+    $('registro').hidden = yo.registrado;
+    $('pendientes').innerHTML = !yo.registrado ? '' : yo.pendientes.length ? yo.pendientes.map(tarjeta).join('') : '<section class="tarjeta"><h2>No tienes requisiciones pendientes</h2><p class="nota" style="margin:0">Cuando te toque validar una, recibirás otro enlace.</p></section>';
+    document.querySelectorAll('[data-id]').forEach(c => { c.onchange = () => { paso(false); contar(); }; });
+    $('decidir').hidden = !yo.pendientes.length;
+    $('conHuella').hidden = !(yo.huellas && puedeHuella);
+    $('abrirHuella').hidden = !(yo.registrado && puedeHuella && $('huella').hidden);
+    if (yo.bloqueado) error('Tu PIN está bloqueado por varios intentos. Pide un código nuevo al administrador.');
+    paso(false);
+    contar();
+  }
+
+  function paso(confirmando) {
+    $('botones').hidden = confirmando;
+    $('confirmar').hidden = !confirmando;
+    $('cajaMotivo').hidden = !confirmando || aprobando;
+    $('pin').value = '';
+  }
+
+  function revisarMotivo() {
+    if (!aprobando && !$('motivo').value.trim()) throw new Error('Escribe el motivo.');
+    return { token, aprobar: aprobando, motivo: aprobando ? '' : $('motivo').value.trim(), items: elegidas() };
+  }
+
+  async function terminar(r) {
+    const texto = (aprobando ? 'Aprobaste ' : 'No aprobaste ') + r.folios.join(', ') + '. Ya quedó registrado.';
+    $('motivo').value = '';
+    await cargar();
+    bien(texto);
+    scrollTo(0, 0);
+  }
+
+  $('aprobar').onclick = () => { aprobando = true; bien(''); paso(true); };
+  $('rechazar').onclick = () => { aprobando = false; bien(''); paso(true); $('motivo').focus(); };
+  $('atras').onclick = () => { error(''); paso(false); };
+
+  $('confirmar').onsubmit = e => {
+    e.preventDefault();
+    hacer(async () => {
+      const d = revisarMotivo(), pin = $('pin').value;
+      if (!/^\d{6}$/.test(pin)) throw new Error('Escribe tu PIN de 6 números.');
+      $('pin').value = '';
+      await terminar(await api('/firmas/decidir', { ...d, pin }));
+    });
+  };
+
+  $('conHuella').onclick = () => hacer(async () => {
+    const r = await api('/firmas/decidir/reto', revisarMotivo());
+    const c = await navigator.credentials.get({ publicKey: { challenge: bytes(r.reto), rpId: location.hostname, userVerification: 'required', timeout: 60000, allowCredentials: r.credenciales.map(id => ({ type: 'public-key', id: bytes(id) })) } });
+    await terminar(await api('/firmas/decidir', { token, idReto: r.idReto, credencial: c.id, clientData: b64(c.response.clientDataJSON), authData: b64(c.response.authenticatorData), firma: b64(c.response.signature) }));
+  });
+
+  $('registro').onsubmit = e => {
+    e.preventDefault();
+    hacer(async () => {
+      const codigo = $('codigo').value.trim(), img = pad.valor(), pin = $('pin1').value;
+      if (!codigo) throw new Error('Escribe tu código de activación.');
+      if (!img) throw new Error('Falta tu firma.');
+      if (!/^\d{6}$/.test(pin)) throw new Error('El PIN debe tener 6 números.');
+      if (pin !== $('pin2').value) throw new Error('Los PIN no coinciden.');
+      await api('/firmas/activar', { token, codigo, firma: img, pin });
+      $('pin1').value = $('pin2').value = '';
+      if (puedeHuella) { pinReciente = pin; $('pinHuella').hidden = true; $('huella').hidden = false; }
+      await cargar();
+      bien('Tu firma y tu PIN quedaron registrados.');
+      scrollTo(0, 0);
+    });
+  };
+
+  const cerrarHuella = () => { pinReciente = ''; $('pin3').value = ''; $('pinHuella').hidden = false; $('huella').hidden = true; $('abrirHuella').hidden = !puedeHuella; };
+  $('abrirHuella').onclick = () => { $('huella').hidden = false; $('abrirHuella').hidden = true; $('huella').scrollIntoView({ block: 'center' }); };
+  $('ahoraNo').onclick = cerrarHuella;
+  $('huella').onsubmit = e => {
+    e.preventDefault();
+    hacer(async () => {
+      const r = await api('/firmas/huella/reto', { token, pin: pinReciente || $('pin3').value });
+      const c = await navigator.credentials.create({ publicKey: {
+        challenge: bytes(r.reto), rp: { id: location.hostname, name: 'DOZZER' },
+        user: { id: new TextEncoder().encode('firmante-' + r.id), name: r.nombre, displayName: r.nombre },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+        excludeCredentials: r.credenciales.map(id => ({ type: 'public-key', id: bytes(id) })), attestation: 'none', timeout: 60000 } });
+      if (!c.response.getPublicKey || !c.response.getPublicKey()) throw new Error('Este navegador no permite usar la huella. Sigue usando tu PIN.');
+      await api('/firmas/huella', { token, idReto: r.idReto, credencial: c.id, clientData: b64(c.response.clientDataJSON), authData: b64(c.response.getAuthenticatorData()), llave: b64(c.response.getPublicKey()), algoritmo: c.response.getPublicKeyAlgorithm() });
+      cerrarHuella();
+      await cargar();
+      bien('Listo: en este celular ya puedes confirmar con tu huella o rostro.');
+    });
+  };
+
+  try { await cargar(); } catch (x) { $('quien').textContent = ''; error(x.message); }
+})();
+</script>
+</body>
+</html>

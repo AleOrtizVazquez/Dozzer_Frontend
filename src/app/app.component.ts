@@ -7,6 +7,7 @@ import * as XLSX from 'xlsx';
 import * as QRCode from 'qrcode';
 import { API_URL, QR_FICHA_URL } from './config';
 import { tokenVencido } from './auth.interceptor';
+import { ESTADOS_FLUJO, FLUJO_TERMINADO, FLUJO_VALIDADO, RequisicionPanelComponent, RequisicionPasosComponent } from './requisicion-flujo.component';
 import { jsPDF } from 'jspdf';
 import jsQR from 'jsqr';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -2698,10 +2699,427 @@ export class ReportesComponent {
   @Input() app: any;
 }
 
+// =========================
+// REQUISICIONES (plantilla aparte; la lógica vive en AppComponent)
+// =========================
+@Component({
+  selector: 'dz-requisiciones',
+  standalone: true,
+  imports: [CommonModule, FormsModule, IcoComponent, FirmaComponent, RequisicionPasosComponent],
+  template: `
+          <!-- REQUISICIONES DE COMPRA -->
+          <section *ngIf="app.section==='requisiciones'" class="rq">
+            <div class="cal-head">
+              <div>
+                <h1>Requisiciones</h1>
+                <p>Solicita material, equipo o herramienta y sigue en qué va. La administración la autoriza y te llega el aviso.</p>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn-outline" *ngIf="app.rqRevisor" (click)="app.rqPanel='qr'">Código QR para pedir</button>
+                <button class="btn-primary btn-nuevo" (click)="app.nuevaRequisicion()"><ico n="plus"></ico><span>Nueva requisición</span></button>
+              </div>
+            </div>
+
+            <div class="rq-tabs" *ngIf="app.requisiciones.length">
+              <button *ngIf="app.rqPorAtender" [class.on]="app.rqVista==='atender'" (click)="app.rqVista='atender'">Por atender <b>{{ app.rqPorAtender }}</b></button>
+              <button [class.on]="app.rqVista==='tramite'" (click)="app.rqVista='tramite'">En trámite <b>{{ app.rqCuenta('tramite') }}</b></button>
+              <button [class.on]="app.rqVista==='cerradas'" (click)="app.rqVista='cerradas'">Terminadas <b>{{ app.rqCuenta('cerradas') }}</b></button>
+            </div>
+
+            <div class="cal-cargando" *ngIf="app.rqCargando && !app.requisiciones.length"><div class="loader-ring"></div></div>
+            <div class="inline-error" *ngIf="app.rqError">{{ app.rqError }}</div>
+
+            <div class="cal-vacio" *ngIf="!app.rqCargando && !app.requisiciones.length && !app.rqError">
+              <span class="cal-vacio-ico"><ico n="lista"></ico></span>
+              <b>Todavía no hay requisiciones</b>
+              <p>Cuando necesites solicitar algo (equipo, mobiliario, herramienta, material…), haz aquí tu requisición. La administración la autoriza y te llega el aviso; ya autorizada, queda en Documentos.</p>
+              <button class="btn-primary" (click)="app.nuevaRequisicion()"><ico n="plus"></ico> Hacer mi primera requisición</button>
+            </div>
+
+            <div class="rq-list" *ngIf="app.requisiciones.length">
+              <button class="rqc" *ngFor="let r of app.rqLista; trackBy: app.trackRq" [class.atender]="app.rqMeToca(r)" (click)="app.abrirRequisicion(r)">
+                <span class="rqc-top">
+                  <b class="rqc-folio">{{ r.folio }}</b>
+                  <span class="rq-pill" [ngClass]="'rq-' + r.estado">{{ app.textoEstadoRq(r.estado) }}</span>
+                  <span class="rqc-fecha">Para el {{ app.fechaCortaRq(r.fechaRequerida) }}</span>
+                </span>
+                <span class="rqc-que">{{ r.resumen }}</span>
+                <span class="rqc-quien">{{ r.solicitante | titlecase }}<ng-container *ngIf="r.area"> · {{ r.area | titlecase }}</ng-container></span>
+                <span class="rq-pasos" *ngIf="r.estado!=='CANCELADA'">
+                  <i [class.ok]="true">Solicitó</i>
+                  <i [class.ok]="['AUTORIZADA','APROBADA'].includes(r.estado) || (r.flujo && r.nombres?.autorizo)" [class.no]="r.estado==='RECHAZADA' && !r.nombres?.autorizo">Autorizó</i>
+                  <i [class.ok]="r.estado==='APROBADA' || (r.flujo && r.nombres?.aprobo)" [class.no]="r.estado==='RECHAZADA' && r.nombres?.autorizo">Aprobó</i>
+                </span>
+                <span class="rqc-accion" *ngIf="r.porAtender">Te toca: {{ app.textoEstadoRq(r.estado) | lowercase }} →</span>
+                <span class="rqc-accion" *ngIf="r.puedoAutorizar || r.puedoAprobar">{{ r.puedoAutorizar ? 'Revisar y autorizar' : 'Revisar y aprobar' }} →</span>
+              </button>
+              <p class="cal-hint" *ngIf="!app.rqLista.length">Nada por aquí.</p>
+            </div>
+
+            <!-- Detalle -->
+            <div class="modal-backdrop cal-fondo" *ngIf="app.rqDet as D">
+              <div class="modal-card cal-sheet rq-det">
+                <div class="modal-header">
+                  <div>
+                    <h2>{{ D.r.folio }} <span class="rq-pill" [ngClass]="'rq-' + D.r.estado">{{ app.textoEstadoRq(D.r.estado) }}</span></h2>
+                    <p>{{ D.r.solicitante | titlecase }} · {{ D.d.cargo | titlecase }} · {{ D.d.area | titlecase }}</p>
+                  </div>
+                  <button class="close-button" [disabled]="D.guardando" (click)="app.rqDet=null">×</button>
+                </div>
+                <div class="form-section" *ngIf="!D.cargando">
+                  <div class="rq-linea" *ngIf="D.r.estado!=='CANCELADA'">
+                    <div class="rl ok"><span><ico n="check"></ico></span><b>Solicitó</b><small>{{ (D.d.nombres?.solicito | titlecase) || '—' }}<br>{{ D.d.fechaEmision }}</small></div>
+                    <div class="rl" [class.ok]="D.d.nombres?.autorizo" [class.no]="D.r.estado==='RECHAZADA' && !D.d.nombres?.autorizo"><span><ico [n]="D.d.nombres?.autorizo ? 'check' : D.r.estado==='RECHAZADA' ? 'x' : 'shield'"></ico></span><b>Autorizó</b><small>{{ (D.d.nombres?.autorizo | titlecase) || (D.r.estado==='RECHAZADA' ? 'Rechazada' : 'Pendiente') }}<br>{{ D.d.fechas?.autorizo || '' }}</small></div>
+                    <div class="rl" [class.ok]="D.d.nombres?.aprobo" [class.no]="D.r.estado==='RECHAZADA' && D.d.nombres?.autorizo"><span><ico [n]="D.d.nombres?.aprobo ? 'check' : (D.r.estado==='RECHAZADA' && D.d.nombres?.autorizo) ? 'x' : 'flag'"></ico></span><b>Aprobó</b><small>{{ (D.d.nombres?.aprobo | titlecase) || ((D.r.estado==='RECHAZADA' && D.d.nombres?.autorizo) ? 'Rechazada' : 'Pendiente') }}<br>{{ D.d.fechas?.aprobo || '' }}</small></div>
+                  </div>
+                  <div class="rq-rechazo" *ngIf="D.r.estado==='RECHAZADA'"><b>Rechazada por {{ D.d.rechazoPor | titlecase }}</b><span>{{ D.d.motivoRechazo }}</span></div>
+
+                  <div class="rq-datos">
+                    <div><small>Se requiere para</small><b>{{ app.fechaCortaRq(D.d.fechaRequerida) }}</b></div>
+                    <div><small>Emitida</small><b>{{ D.d.fechaEmision }}</b></div>
+                    <div><small>Sede</small><b>{{ (D.d.sede | titlecase) || '—' }}</b></div>
+                  </div>
+
+                  <div class="rq-partidas">
+                    <div class="rqp" *ngFor="let p of D.d.partidas; let i = index">
+                      <span class="rqp-n">{{ i + 1 }}</span>
+                      <span class="rqp-txt"><b>{{ p.descripcion }}</b><small><em class="rq-cat">{{ p.categoria }}</em> {{ app.nombreCategoriaRq(p.categoria) }}<ng-container *ngIf="p.observaciones"> · {{ p.observaciones }}</ng-container></small></span>
+                      <span class="rqp-cant"><b>{{ p.cantidad }}</b><small>{{ p.unidad }}</small></span>
+                    </div>
+                  </div>
+
+                  <dz-rq-pasos *ngIf="D.r.flujo" [r]="D.r" [categorias]="app.categoriasRq" (cambio)="app.cambioFlujoRq($event)"></dz-rq-pasos>
+
+                  <button class="ver-acta" (click)="app.verPdfRequisicion(D)">
+                    <span class="ver-acta-ico"><ico n="file"></ico></span>
+                    <span class="ver-acta-txt"><b>Ver el formato (PDF)</b><small>Formato FA-04-01-02 con sus firmas</small></span>
+                    <ico class="ver-acta-go" n="chev"></ico>
+                  </button>
+
+                  <!-- Firmar para autorizar o aprobar -->
+                  <div class="rq-firmar" *ngIf="D.firma as Fm">
+                    <dz-firma [nombre]="app.nombreUsuario || app.email" [rol]="Fm.paso==='autorizar' ? 'Autoriza' : 'Aprueba'" [propia]="true" [miFirma]="app.miFirma"
+                              [(valor)]="Fm.img" [(papel)]="Fm.papel" (guardarMia)="app.guardarMiFirma($event)"></dz-firma>
+                    <div class="rq-btns">
+                      <button class="btn-outline" [disabled]="D.guardando" (click)="D.firma=null">Atrás</button>
+                      <button class="btn-primary" [disabled]="D.guardando" (click)="app.confirmarPasoRq()">
+                        <span class="mini-ring light" *ngIf="D.guardando"></span>{{ Fm.paso==='autorizar' ? '✓ Autorizar' : '✓ Aprobar' }}
+                      </button>
+                    </div>
+                  </div>
+
+                  <!-- Rechazar -->
+                  <div class="rq-firmar" *ngIf="D.rechazo">
+                    <label class="firma-lbl">¿Por qué se rechaza?</label>
+                    <textarea rows="3" maxlength="300" [(ngModel)]="D.motivo" placeholder="Ej. No hay presupuesto este mes; volver a pedir en enero"></textarea>
+                    <div class="rq-btns">
+                      <button class="btn-outline" [disabled]="D.guardando" (click)="D.rechazo=false">Atrás</button>
+                      <button class="btn-danger" [disabled]="D.guardando || !app.String(D.motivo || '').trim()" (click)="app.rechazarRq()">Rechazar requisición</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="cap-loading" *ngIf="D.cargando"><div class="loader-ring"></div></div>
+                <div class="inline-error" *ngIf="D.error" style="margin:0 24px 12px">{{ D.error }}</div>
+                <div class="modal-footer" *ngIf="!D.cargando && !D.firma && !D.rechazo && (D.r.puedoAutorizar || D.r.puedoAprobar || D.r.puedoCancelar)">
+                  <button class="btn-outline peligro-txt" *ngIf="D.r.puedoAutorizar || D.r.puedoAprobar" (click)="D.rechazo=true; D.error=''">Rechazar</button>
+                  <button class="btn-outline peligro-txt" *ngIf="D.r.puedoCancelar && !(D.r.puedoAutorizar || D.r.puedoAprobar)" [disabled]="D.guardando" (click)="app.cancelarRq()">Cancelar mi requisición</button>
+                  <button class="btn-primary" *ngIf="D.r.puedoAutorizar" (click)="app.pedirFirmaRq('autorizar')">✓ Autorizar</button>
+                  <button class="btn-primary" *ngIf="D.r.puedoAprobar" (click)="app.pedirFirmaRq('aprobar')">✓ Aprobar</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Nueva requisición -->
+            <div class="modal-backdrop cal-fondo" *ngIf="app.rqNueva as N">
+              <div class="modal-card wizard rq-nueva">
+                <div class="modal-header">
+                  <div>
+                    <h2>Nueva requisición</h2>
+                    <p>Solicitud de material o equipo · FA-04-01-02</p>
+                  </div>
+                  <button class="close-button" [disabled]="N.guardando" (click)="app.rqNueva=null">×</button>
+                </div>
+                <div class="form-section">
+                  <!-- Quién la pide: nombre fijo; área y cargo de listas -->
+                  <div class="rq-yo">
+                    <span class="adm-av admin">{{ app.inicialesDe(N.nombre) }}</span>
+                    <span class="rq-yo-txt"><small>Solicita</small><b>{{ N.nombre | titlecase }}</b></span>
+                  </div>
+                  <div class="rq-sel2">
+                    <label>Área que lo solicita
+                      <select [(ngModel)]="N.areaSel" (ngModelChange)="app.cambioAreaRq()">
+                        <option value="" disabled>Elige el área</option>
+                        <option *ngFor="let a of app.rqOpc.areas" [ngValue]="a">{{ a | titlecase }}</option>
+                        <option value="__otra">Otra…</option>
+                      </select>
+                      <input *ngIf="N.areaSel==='__otra'" [(ngModel)]="N.areaOtra" maxlength="80" placeholder="Escribe el área">
+                    </label>
+                    <label>Cargo del solicitante
+                      <select [(ngModel)]="N.cargoSel">
+                        <option value="" disabled>Elige tu cargo</option>
+                        <option *ngFor="let c of app.cargosRq" [ngValue]="c">{{ c | titlecase }}</option>
+                        <option value="__otro">Otro…</option>
+                      </select>
+                      <input *ngIf="N.cargoSel==='__otro'" [(ngModel)]="N.cargoOtro" maxlength="80" placeholder="Escribe tu cargo">
+                    </label>
+                  </div>
+
+                  <div class="ni-paso"><span class="ni-n">1</span><b>¿Para cuándo lo necesitas?</b></div>
+                  <div class="rq-cuando">
+                    <input type="date" [(ngModel)]="N.fechaRequerida" [min]="app.fechaEnDias(0)">
+                    <div class="etq-rap">
+                      <button *ngFor="let o of [{t:'Mañana',d:1},{t:'En 1 semana',d:7},{t:'En 2 semanas',d:14},{t:'En 1 mes',d:30}]" [class.on]="N.fechaRequerida===app.fechaEnDias(o.d)" (click)="N.fechaRequerida=app.fechaEnDias(o.d)">{{ o.t }}</button>
+                    </div>
+                  </div>
+
+                  <div class="ni-paso"><span class="ni-n">2</span><b>¿Qué necesitas?</b></div>
+                  <div class="rq-items">
+                    <div class="rqi" *ngFor="let p of N.partidas; let i = index">
+                      <div class="rqi-top">
+                        <span class="rqp-n">{{ i + 1 }}</span>
+                        <select class="rqi-desc" [(ngModel)]="p.sel" (ngModelChange)="app.elegirArticuloRq(p)">
+                          <option value="" disabled>{{ p.categoria ? '¿Qué ' + (app.nombreCortoRq(p.categoria) | lowercase) + ' necesitas?' : '¿Qué necesitas?' }}</option>
+                          <ng-container *ngIf="p.categoria">
+                            <option *ngFor="let x of app.articulosRq(p.categoria)" [ngValue]="x.n">{{ x.n | titlecase }}</option>
+                          </ng-container>
+                          <ng-container *ngIf="!p.categoria">
+                            <optgroup *ngFor="let g of app.gruposArticulosRq" [label]="g.t">
+                              <option *ngFor="let x of g.items" [ngValue]="x.n">{{ x.n | titlecase }}</option>
+                            </optgroup>
+                          </ng-container>
+                          <option value="__otro">Otro (escribir)…</option>
+                        </select>
+                        <button class="wp-x" *ngIf="N.partidas.length > 1" title="Quitar" (click)="N.partidas.splice(i, 1)"><ico n="x"></ico></button>
+                      </div>
+                      <input *ngIf="p.sel==='__otro'" class="rqi-otro" [(ngModel)]="p.descripcion" (ngModelChange)="app.sugerirCategoriaRq(p)" maxlength="160" placeholder="Escribe qué necesitas">
+                      <div class="rqi-fila">
+                        <div class="rqi-cant">
+                          <button (click)="p.cantidad = app.mathMax(1, (+p.cantidad || 1) - 1)">−</button>
+                          <input type="number" min="1" [(ngModel)]="p.cantidad">
+                          <button (click)="p.cantidad = (+p.cantidad || 0) + 1">＋</button>
+                        </div>
+                        <select [(ngModel)]="p.unidad">
+                          <option *ngFor="let u of app.unidadesRq" [ngValue]="u.v">{{ u.t }}</option>
+                        </select>
+                      </div>
+                      <div class="rqi-cats">
+                        <button *ngFor="let c of app.categoriasRq" [class.on]="p.categoria===c.k" [title]="c.t" (click)="app.elegirCategoriaRq(p, c.k)"><b>{{ c.k }}</b>{{ c.corto }}</button>
+                      </div>
+                      <button class="lev-more" *ngIf="!p.verObs && !p.observaciones" (click)="p.verObs=true">＋ Agregar una observación</button>
+                      <input *ngIf="p.verObs || p.observaciones" [(ngModel)]="p.observaciones" maxlength="160" placeholder="Observaciones (ej. para el personal del tramo III)">
+                    </div>
+                    <button class="wp-add" *ngIf="N.partidas.length < 30" (click)="app.agregarPartidaRq()"><ico n="plus"></ico> Agregar otra cosa</button>
+                  </div>
+
+                  <div class="rq-sel2">
+                    <label>¿Para qué se va a usar?<input [(ngModel)]="N.motivo" maxlength="300"></label>
+                    <label>Proyecto u obra (si aplica)<input [(ngModel)]="N.proyecto" maxlength="120"></label>
+                  </div>
+
+                  <div class="ni-paso"><span class="ni-n">3</span><b>Tu firma</b></div>
+                  <dz-firma [nombre]="app.nombreUsuario || app.email" rol="Solicita" [propia]="true" [miFirma]="app.miFirma"
+                            [(valor)]="N.img" [(papel)]="N.papel" (guardarMia)="app.guardarMiFirma($event)"></dz-firma>
+                </div>
+                <div class="inline-error" *ngIf="N.error" style="margin:0 24px 12px">{{ N.error }}</div>
+                <div class="modal-footer">
+                  <button class="btn-outline" [disabled]="N.guardando" (click)="app.rqNueva=null">Cancelar</button>
+                  <button class="btn-primary" [disabled]="N.guardando" (click)="app.enviarRequisicion()">
+                    <span class="mini-ring light" *ngIf="N.guardando"></span>{{ N.guardando ? 'Enviando…' : 'Enviar requisición' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </section>
+  `,
+  styles: [`
+    :host{display:contents}
+    :host{display:block;min-height:100vh;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#243247}
+    *{box-sizing:border-box}
+    .btn-nuevo{display:inline-flex;align-items:center;gap:7px}
+    .btn-nuevo ico{width:18px;height:18px}
+    .etq-rap{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+    .etq-rap button{border:1.5px solid #d5e0ec;background:#fff;color:#244c78;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit}
+    .etq-rap button.on{background:#244c78;color:#fff;border-color:#244c78}
+    .cal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}
+    .cal-head h1{margin:0;font-size:26px;letter-spacing:-.02em;color:#14243a}
+    .cal-head p{margin:4px 0 0;color:#6b7a8d;font-size:14.5px}
+    .cal-cargando{display:grid;place-items:center;padding:50px}
+    .cal-vacio{background:#fff;border:1.5px dashed #d5dfeb;border-radius:20px;padding:34px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:8px}
+    .cal-vacio-ico{width:64px;height:64px;border-radius:20px;background:#eef4fb;color:#2d5d93;display:grid;place-items:center;margin-bottom:4px}
+    .cal-vacio-ico ico{width:32px;height:32px}
+    .cal-vacio b{font-size:17px;color:#14243a}
+    .cal-vacio p{margin:0 0 8px;color:#6b7a8d;font-size:14px;max-width:440px;line-height:1.5}
+    .cal-hint{color:#7b889a;font-size:13.5px;margin:6px 2px;text-align:center}
+    .modal-backdrop.cal-fondo{z-index:190}
+    .cal-sheet{max-width:520px!important}
+    .ni-paso{display:flex;align-items:center;gap:10px;margin:6px 0 10px}
+    .ni-paso b{font-size:15.5px;color:#14243a}
+    .ni-n{width:26px;height:26px;border-radius:50%;background:#244c78;color:#fff;display:grid;place-items:center;font-size:13px;font-weight:800;flex-shrink:0}
+    .ni-n ico{width:15px;height:15px}
+    .rq-sel2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+    .rq-sel2 label{display:flex;flex-direction:column;gap:6px;font-size:13px!important;font-weight:700;color:#41546b;margin:0!important}
+    .rq-sel2 select,.rq-sel2 input{margin:0!important}
+    select.rqi-desc{height:46px;font-weight:600}
+    .rqi-otro{margin:0!important}
+    @media(max-width:700px){.rq-sel2{grid-template-columns:1fr}}
+    .rq-tabs{display:flex;gap:6px;background:#e9eef5;border-radius:999px;padding:4px;align-self:flex-start;margin-bottom:14px;max-width:100%;overflow-x:auto}
+    .rq-tabs button{border:0;background:transparent;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13.5px;color:#55667b;cursor:pointer;font-family:inherit;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+    .rq-tabs button b{font-size:12px;background:#d8e1ec;color:#41546b;border-radius:999px;padding:1px 7px}
+    .rq-tabs button.on{background:#fff;color:#14243a;box-shadow:0 1px 4px #17263d1a}
+    .rq-tabs button.on b{background:#244c78;color:#fff}
+    .rq-list{display:flex;flex-direction:column;gap:10px}
+    .rqc{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;text-align:left;background:#fff;border:1.5px solid #e3e9f1;border-radius:18px;padding:14px 16px;cursor:pointer;font-family:inherit;transition:border-color .15s,box-shadow .15s}
+    .rqc:hover{border-color:#b9cbe0}
+    .rqc.atender{border-color:#f0c98a;box-shadow:0 4px 14px #b8751414}
+    .rqc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+    .rqc-folio{font-size:14px;color:#14243a;font-weight:800;letter-spacing:.02em;font-variant-numeric:tabular-nums}
+    .rqc-fecha{margin-left:auto;font-size:12.5px;color:#6b7a8d;font-weight:600}
+    .rqc-que{font-size:15px;font-weight:700;color:#14243a;line-height:1.35}
+    .rqc-quien{font-size:13px;color:#6b7a8d}
+    .rqc-accion{align-self:flex-start;font-size:13px;font-weight:700;color:#8a5a12;background:#fff4e2;border-radius:999px;padding:5px 12px}
+    .rq-pill{display:inline-flex;align-items:center;font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 10px;vertical-align:middle}
+    .rq-PENDIENTE{background:#fff4dc;color:#9a5b0b}
+    .rq-AUTORIZADA{background:#e5eef8;color:#244c78}
+    .rq-APROBADA{background:#e8f6ee;color:#1d7a4f}
+    .rq-POR_REVISAR,.rq-EN_COMPRAS,.rq-CONSULTA_STOCK,.rq-POR_COMPRAR{background:#fff4dc;color:#9a5b0b}
+    .rq-EN_JEFE,.rq-EN_DIRECCION,.rq-COMPRADA{background:#e5eef8;color:#244c78}
+    .rq-SURTIDA,.rq-RECIBIDA{background:#e8f6ee;color:#1d7a4f}
+    .rq-RECHAZADA{background:#fdecee;color:#b23c45}
+    .rq-CANCELADA{background:#eef1f5;color:#6b7a8d}
+    .rq-pasos{display:flex;gap:4px;margin-top:2px}
+    .rq-pasos i{flex:1;font-style:normal;font-size:11.5px;font-weight:700;color:#8a97a8;padding-top:7px;border-top:4px solid #e3e9f1;border-radius:2px}
+    .rq-pasos i.ok{color:#1d7a4f;border-top-color:#2f9e6b}
+    .rq-pasos i.no{color:#b23c45;border-top-color:#c8454d}
+    .rq-det{max-width:600px!important}
+    .rq-det h2 .rq-pill{margin-left:6px}
+    .rq-linea{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+    .rl{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;background:#f6f8fb;border-radius:14px;padding:10px 6px}
+    .rl>span{width:34px;height:34px;border-radius:50%;background:#e3e9f1;color:#8a97a8;display:grid;place-items:center}
+    .rl>span ico{width:17px;height:17px}
+    .rl b{font-size:13px;color:#41546b}
+    .rl small{font-size:11.5px;color:#7b889a;line-height:1.3}
+    .rl.ok>span{background:#2f9e6b;color:#fff}
+    .rl.ok b{color:#1d7a4f}
+    .rl.no>span{background:#c8454d;color:#fff}
+    .rl.no b{color:#b23c45}
+    .rq-rechazo{display:flex;flex-direction:column;gap:3px;background:#fdecee;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13.5px;color:#7a2f35}
+    .rq-datos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+    .rq-datos div{display:flex;flex-direction:column;border:1px solid #e6ecf3;border-radius:12px;padding:8px 10px}
+    .rq-datos small{font-size:11.5px;color:#7b889a}
+    .rq-datos b{font-size:14px;color:#14243a}
+    .rq-partidas{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+    .rqp{display:flex;align-items:center;gap:10px;border:1px solid #e6ecf3;border-radius:12px;padding:9px 12px}
+    .rqp-n{width:24px;height:24px;border-radius:50%;background:#eef2f7;color:#41546b;display:grid;place-items:center;font-size:12px;font-weight:800;flex-shrink:0}
+    .rqp-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+    .rqp-txt b{font-size:14px;color:#14243a}
+    .rqp-txt small{font-size:12px;color:#6b7a8d}
+    .rq-cat{font-style:normal;font-weight:800;color:#244c78;background:#e5eef8;border-radius:5px;padding:0 5px;font-size:11px}
+    .rqp-cant{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0}
+    .rqp-cant b{font-size:17px;color:#14243a;line-height:1}
+    .rqp-cant small{font-size:11px;color:#7b889a}
+    .rq-firmar{display:flex;flex-direction:column;gap:8px;border-top:1px solid #edf1f6;padding-top:12px;margin-top:4px}
+    .rq-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+    .peligro-txt{color:#b23c45!important;margin-right:auto}
+    .rq-nueva .form-section{display:flex;flex-direction:column}
+    .rq-yo{display:flex;align-items:center;gap:12px;background:#f6f8fb;border-radius:14px;padding:10px 12px;margin-bottom:10px}
+    .rq-yo-txt{flex:1;min-width:0;display:flex;flex-direction:column}
+    .rq-yo-txt b{font-size:14.5px;color:#14243a}
+    .rq-yo-txt small{font-size:12.5px;color:#6b7a8d}
+    .rq-cuando{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+    .rq-cuando input{max-width:220px;margin:0!important}
+    .rq-items{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+    .rqi{border:1.5px solid #e3e9f1;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;background:#fff}
+    .rqi-top{display:flex;align-items:center;gap:8px}
+    .rqi-desc{flex:1;margin:0!important;font-size:15px!important;font-weight:600}
+    .rqi-fila{display:flex;gap:8px;align-items:center}
+    .rqi-cant{display:flex;align-items:center;border:1.5px solid #dfe6ef;border-radius:12px;overflow:hidden;flex-shrink:0}
+    .rqi-cant button{width:38px;height:40px;border:0;background:#f6f8fb;font-size:18px;color:#244c78;cursor:pointer}
+    .rqi-cant input{width:64px;height:40px;border:0!important;text-align:center;font-weight:800;font-size:16px!important;margin:0!important;box-shadow:none!important;padding:0!important}
+    .rqi-fila select{flex:1;height:44px;margin:0!important}
+    .rqi-cats{display:flex;flex-wrap:wrap;gap:6px}
+    .rqi-cats button{display:inline-flex;align-items:center;gap:5px;border:1.5px solid #e3e9f1;background:#fff;border-radius:999px;padding:5px 10px 5px 6px;font-size:12.5px;color:#41546b;cursor:pointer;font-family:inherit}
+    .rqi-cats button b{font-size:10.5px;background:#eef2f7;color:#55667b;border-radius:999px;padding:1px 6px}
+    .rqi-cats button.on{border-color:#244c78;background:#244c78;color:#fff}
+    .rqi-cats button.on b{background:#fff;color:#244c78}
+    .rqi input{margin:0!important}
+    .rqi .lev-more{align-self:flex-start;padding:0}
+    @media(max-width:700px){.rq-datos{grid-template-columns:1fr 1fr}
+      .rq-linea{gap:5px}}
+    @media(max-width:700px){.cal-head{flex-direction:column}}
+    .adm-av{width:40px;height:40px;border-radius:50%;background:#e8edf3;color:#4a5d75;display:grid;place-items:center;font-size:13.5px;font-weight:800;flex-shrink:0}
+    .adm-av.admin{background:linear-gradient(140deg,#17304f,#2d5d93);color:#fff}
+    .ver-acta{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 16px;border:1px solid #d6e2f0;background:#f4f8fd;border-radius:14px;padding:12px 14px;text-align:left;cursor:pointer;transition:background .15s,border-color .15s}
+    .ver-acta:hover{background:#eaf2fb;border-color:#b9cde4}
+    .ver-acta-ico{width:38px;height:38px;border-radius:11px;background:#fff;color:#2d5d93;display:grid;place-items:center;flex-shrink:0;box-shadow:0 2px 8px #17263d12}
+    .ver-acta-ico ico{width:20px;height:20px}
+    .ver-acta-txt{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+    .ver-acta-txt b{font-size:14.5px;color:#14243a}
+    .ver-acta-txt small{font-size:12.5px;color:#6b7a8d}
+    .ver-acta-go{width:18px!important;height:18px!important;color:#8a9bb0;transform:rotate(-90deg)}
+    .wp-x{width:34px;height:34px;border-radius:50%;border:0;background:transparent;color:#9aa6b5;display:grid;place-items:center;cursor:pointer;flex-shrink:0}
+    .wp-x:hover{background:#fdf0f1;color:#c0434c}
+    .wp-x ico{width:17px;height:17px}
+    .wp-add{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:10px;border:1.5px dashed #c9d6e6;background:transparent;border-radius:12px;padding:11px;color:#2d5d93;font-size:14px;font-weight:700;cursor:pointer}
+    .wp-add:hover{background:#f3f7fc}
+    .wp-add ico{width:17px;height:17px}
+    h1{font-size:29px;margin:0 0 7px;font-weight:750;letter-spacing:-.7px;color:#1c2d43}
+    button{font-family:inherit}
+    .btn-primary,.btn-outline{border-radius:8px;padding:11px 16px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:.2s}
+    .btn-primary{background:#244c78;color:#fff;border:1px solid #244c78}
+    .btn-primary:hover{background:#193b63}
+    .btn-primary:disabled{opacity:.55;cursor:not-allowed}
+    .btn-outline{background:#fff;color:#344c68;border:1px solid #dce3ec}
+    .btn-outline:hover{background:#f4f7fb;border-color:#b7c6d9}
+    input,select,textarea{width:100%;border:1px solid #dce3ec;border-radius:7px;padding:10px 11px;font-size:14px;color:#34465d;background:#fff;outline:none;font-family:inherit}
+    input:focus,select:focus,textarea:focus{border-color:#7297c3;box-shadow:0 0 0 3px #7297c31c}
+    table{width:100%;border-collapse:collapse;white-space:nowrap;text-align:left}
+    thead{background:#f7f9fc}
+    th{font-size:11.5px;letter-spacing:.65px;color:#8491a2;font-weight:800;padding:13px 15px;border-top:1px solid #edf0f4;border-bottom:1px solid #edf0f4}
+    td{font-size:13px;color:#526176;padding:13px 15px;border-bottom:1px solid #eff2f6}
+    tbody tr:hover{background:#fafbfd}
+    .modal-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;background:#15243b88;z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
+    .modal-card{width:100%;max-width:590px;max-height:90vh;overflow:auto;background:#fff;border-radius:14px;box-shadow:0 20px 70px #15243b35}
+    .modal-header{padding:22px 24px;border-bottom:1px solid #edf0f4;display:flex;align-items:flex-start;justify-content:space-between}
+    .modal-header h2{margin:0 0 6px;font-size:20px;color:#25364c}
+    .modal-header p{margin:0;color:#8b97a7;font-size:13px}
+    .close-button{background:transparent;border:0;color:#8290a2;font-size:27px;cursor:pointer}
+    .form-section{padding:22px 24px}
+    .form-section h3{font-size:15px;color:#30445d;margin:0 0 17px}
+    .form-section label{display:block;font-size:12px;font-weight:700;color:#64748a;margin-bottom:7px}
+    .form-section textarea{resize:vertical}
+    .modal-footer{display:flex;justify-content:flex-end;gap:10px;padding:16px 24px;border-top:1px solid #edf0f4}
+    .lev-more{align-self:flex-start;border:0;background:transparent;padding:4px 0;font-family:inherit;font-size:14px;font-weight:700;color:#2d5d93;cursor:pointer}
+    .wizard{max-width:560px!important}
+    .cap-loading{display:flex;flex-direction:column;align-items:center;gap:12px;padding:40px 0;color:#41546b}
+    .firma-lbl{font-size:13px;font-weight:700;color:#41546b;margin-top:4px}
+    .loader-ring{width:36px;height:36px;border-radius:50%;border:3px solid #dfe8f3;border-top-color:#244c78;animation:spin .9s linear infinite;flex-shrink:0}
+    .mini-ring{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #dfe8f3;border-top-color:#244c78;animation:spin .9s linear infinite;vertical-align:-2px}
+    .mini-ring.light{border-color:#ffffff55;border-top-color:#fff}
+    .inline-error{margin:0 22px 14px;background:#fdeced;border:1px solid #f5cfd2;color:#b2444b;border-radius:8px;padding:10px 13px;font-size:14px}
+    .form-section .inline-error{margin:12px 0 0}
+    .form-section+.form-section{padding-top:0}
+    .btn-danger{border-radius:8px;padding:11px 16px;font-size:14px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:.2s}
+    .btn-danger{background:#fff;color:#bd4b52;border:1px solid #efc4c7}
+    .btn-danger:hover{background:#fdf1f1;border-color:#e3a3a8}
+    .btn-danger:disabled,.btn-outline:disabled{opacity:.55;cursor:not-allowed}
+    @media(max-width:700px){.modal-footer{flex-wrap:wrap}
+      .modal-footer button{flex:1}}
+    @media(max-width:700px){.modal-backdrop{padding:9px}
+      .modal-card{max-height:95vh}
+      .modal-header,.form-section{padding:17px}
+      .modal-footer{padding:13px 17px}}
+    @media(max-width:700px){.modal-card{max-height:calc(100dvh - 20px)}}
+    @keyframes spin{to{transform:rotate(360deg)}}
+  `]
+})
+export class RequisicionesComponent {
+  @Input() app: any;
+}
+
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, IcoComponent, ElegirComponent, FirmaComponent, VehiculosComponent, ReportesComponent],
+  imports: [CommonModule, FormsModule, IcoComponent, ElegirComponent, FirmaComponent, VehiculosComponent, ReportesComponent, RequisicionesComponent, RequisicionPanelComponent],
   template: `
   <div class="app-shell">
 
@@ -2844,6 +3262,12 @@ export class ReportesComponent {
               <span class="aj-ico"><ico n="shield"></ico></span>
               <span class="aj-txt"><strong>Administradores</strong>
                 <small>Consulta y elige qué usuarios tienen permisos de administrador en DOZZER.</small></span>
+              <ico class="aj-chev" n="chevright"></ico>
+            </button>
+            <button class="aj-item" (click)="ajustesAbierto=false; rqPanel='config'">
+              <span class="aj-ico"><ico n="lista"></ico></span>
+              <span class="aj-txt"><strong>Validación de requisiciones</strong>
+                <small>Elige quién revisa, quién firma, quién compra y quién controla el inventario.</small></span>
               <ico class="aj-chev" n="chevright"></ico>
             </button>
             <button class="aj-item" (click)="ajustesAbierto=false; abrirRestablecerManual()">
@@ -3062,6 +3486,8 @@ export class ReportesComponent {
           </div>
         </div>
       </div>
+
+      <dz-rq-panel [(panel)]="rqPanel"></dz-rq-panel>
 
       <!-- ADMINISTRADORES: quién puede administrar DOZZER -->
       <div class="modal-backdrop adm-fondo" *ngIf="admins as a" (click)="admins=null">
@@ -6024,218 +6450,8 @@ export class ReportesComponent {
             </div>
           </div>
 
-          <!-- REQUISICIONES DE COMPRA -->
-          <section *ngIf="section==='requisiciones'" class="rq">
-            <div class="cal-head">
-              <div>
-                <h1>Requisiciones</h1>
-                <p>Solicita material, equipo o herramienta y sigue en qué va. La administración la autoriza y te llega el aviso.</p>
-              </div>
-              <button class="btn-primary btn-nuevo" (click)="nuevaRequisicion()"><ico n="plus"></ico><span>Nueva requisición</span></button>
-            </div>
-
-            <div class="rq-tabs" *ngIf="requisiciones.length">
-              <button *ngIf="rqPorAtender" [class.on]="rqVista==='atender'" (click)="rqVista='atender'">Por atender <b>{{ rqPorAtender }}</b></button>
-              <button [class.on]="rqVista==='tramite'" (click)="rqVista='tramite'">En trámite <b>{{ rqCuenta('tramite') }}</b></button>
-              <button [class.on]="rqVista==='cerradas'" (click)="rqVista='cerradas'">Terminadas <b>{{ rqCuenta('cerradas') }}</b></button>
-            </div>
-
-            <div class="cal-cargando" *ngIf="rqCargando && !requisiciones.length"><div class="loader-ring"></div></div>
-            <div class="inline-error" *ngIf="rqError">{{ rqError }}</div>
-
-            <div class="cal-vacio" *ngIf="!rqCargando && !requisiciones.length && !rqError">
-              <span class="cal-vacio-ico"><ico n="lista"></ico></span>
-              <b>Todavía no hay requisiciones</b>
-              <p>Cuando necesites solicitar algo (equipo, mobiliario, herramienta, material…), haz aquí tu requisición. La administración la autoriza y te llega el aviso; ya autorizada, queda en Documentos.</p>
-              <button class="btn-primary" (click)="nuevaRequisicion()"><ico n="plus"></ico> Hacer mi primera requisición</button>
-            </div>
-
-            <div class="rq-list" *ngIf="requisiciones.length">
-              <button class="rqc" *ngFor="let r of rqLista; trackBy: trackRq" [class.atender]="r.puedoAutorizar || r.puedoAprobar" (click)="abrirRequisicion(r)">
-                <span class="rqc-top">
-                  <b class="rqc-folio">{{ r.folio }}</b>
-                  <span class="rq-pill" [ngClass]="'rq-' + r.estado">{{ textoEstadoRq(r.estado) }}</span>
-                  <span class="rqc-fecha">Para el {{ fechaCortaRq(r.fechaRequerida) }}</span>
-                </span>
-                <span class="rqc-que">{{ r.resumen }}</span>
-                <span class="rqc-quien">{{ r.solicitante | titlecase }}<ng-container *ngIf="r.area"> · {{ r.area | titlecase }}</ng-container></span>
-                <span class="rq-pasos" *ngIf="r.estado!=='CANCELADA'">
-                  <i [class.ok]="true">Solicitó</i>
-                  <i [class.ok]="['AUTORIZADA','APROBADA'].includes(r.estado)" [class.no]="r.estado==='RECHAZADA' && !r.nombres?.autorizo">Autorizó</i>
-                  <i [class.ok]="r.estado==='APROBADA'" [class.no]="r.estado==='RECHAZADA' && r.nombres?.autorizo">Aprobó</i>
-                </span>
-                <span class="rqc-accion" *ngIf="r.puedoAutorizar || r.puedoAprobar">{{ r.puedoAutorizar ? 'Revisar y autorizar' : 'Revisar y aprobar' }} →</span>
-              </button>
-              <p class="cal-hint" *ngIf="!rqLista.length">Nada por aquí.</p>
-            </div>
-
-            <!-- Detalle -->
-            <div class="modal-backdrop cal-fondo" *ngIf="rqDet as D">
-              <div class="modal-card cal-sheet rq-det">
-                <div class="modal-header">
-                  <div>
-                    <h2>{{ D.r.folio }} <span class="rq-pill" [ngClass]="'rq-' + D.r.estado">{{ textoEstadoRq(D.r.estado) }}</span></h2>
-                    <p>{{ D.r.solicitante | titlecase }} · {{ D.d.cargo | titlecase }} · {{ D.d.area | titlecase }}</p>
-                  </div>
-                  <button class="close-button" [disabled]="D.guardando" (click)="rqDet=null">×</button>
-                </div>
-                <div class="form-section" *ngIf="!D.cargando">
-                  <div class="rq-linea" *ngIf="D.r.estado!=='CANCELADA'">
-                    <div class="rl ok"><span><ico n="check"></ico></span><b>Solicitó</b><small>{{ (D.d.nombres?.solicito | titlecase) || '—' }}<br>{{ D.d.fechaEmision }}</small></div>
-                    <div class="rl" [class.ok]="D.d.nombres?.autorizo" [class.no]="D.r.estado==='RECHAZADA' && !D.d.nombres?.autorizo"><span><ico [n]="D.d.nombres?.autorizo ? 'check' : D.r.estado==='RECHAZADA' ? 'x' : 'shield'"></ico></span><b>Autorizó</b><small>{{ (D.d.nombres?.autorizo | titlecase) || (D.r.estado==='RECHAZADA' ? 'Rechazada' : 'Pendiente') }}<br>{{ D.d.fechas?.autorizo || '' }}</small></div>
-                    <div class="rl" [class.ok]="D.d.nombres?.aprobo" [class.no]="D.r.estado==='RECHAZADA' && D.d.nombres?.autorizo"><span><ico [n]="D.d.nombres?.aprobo ? 'check' : (D.r.estado==='RECHAZADA' && D.d.nombres?.autorizo) ? 'x' : 'flag'"></ico></span><b>Aprobó</b><small>{{ (D.d.nombres?.aprobo | titlecase) || ((D.r.estado==='RECHAZADA' && D.d.nombres?.autorizo) ? 'Rechazada' : 'Pendiente') }}<br>{{ D.d.fechas?.aprobo || '' }}</small></div>
-                  </div>
-                  <div class="rq-rechazo" *ngIf="D.r.estado==='RECHAZADA'"><b>Rechazada por {{ D.d.rechazoPor | titlecase }}</b><span>{{ D.d.motivoRechazo }}</span></div>
-
-                  <div class="rq-datos">
-                    <div><small>Se requiere para</small><b>{{ fechaCortaRq(D.d.fechaRequerida) }}</b></div>
-                    <div><small>Emitida</small><b>{{ D.d.fechaEmision }}</b></div>
-                    <div><small>Sede</small><b>{{ (D.d.sede | titlecase) || '—' }}</b></div>
-                  </div>
-
-                  <div class="rq-partidas">
-                    <div class="rqp" *ngFor="let p of D.d.partidas; let i = index">
-                      <span class="rqp-n">{{ i + 1 }}</span>
-                      <span class="rqp-txt"><b>{{ p.descripcion }}</b><small><em class="rq-cat">{{ p.categoria }}</em> {{ nombreCategoriaRq(p.categoria) }}<ng-container *ngIf="p.observaciones"> · {{ p.observaciones }}</ng-container></small></span>
-                      <span class="rqp-cant"><b>{{ p.cantidad }}</b><small>{{ p.unidad }}</small></span>
-                    </div>
-                  </div>
-
-                  <button class="ver-acta" (click)="verPdfRequisicion(D)">
-                    <span class="ver-acta-ico"><ico n="file"></ico></span>
-                    <span class="ver-acta-txt"><b>Ver el formato (PDF)</b><small>Formato FA-04-01-02 con sus firmas</small></span>
-                    <ico class="ver-acta-go" n="chev"></ico>
-                  </button>
-
-                  <!-- Firmar para autorizar o aprobar -->
-                  <div class="rq-firmar" *ngIf="D.firma as Fm">
-                    <dz-firma [nombre]="nombreUsuario || email" [rol]="Fm.paso==='autorizar' ? 'Autoriza' : 'Aprueba'" [propia]="true" [miFirma]="miFirma"
-                              [(valor)]="Fm.img" [(papel)]="Fm.papel" (guardarMia)="guardarMiFirma($event)"></dz-firma>
-                    <div class="rq-btns">
-                      <button class="btn-outline" [disabled]="D.guardando" (click)="D.firma=null">Atrás</button>
-                      <button class="btn-primary" [disabled]="D.guardando" (click)="confirmarPasoRq()">
-                        <span class="mini-ring light" *ngIf="D.guardando"></span>{{ Fm.paso==='autorizar' ? '✓ Autorizar' : '✓ Aprobar' }}
-                      </button>
-                    </div>
-                  </div>
-
-                  <!-- Rechazar -->
-                  <div class="rq-firmar" *ngIf="D.rechazo">
-                    <label class="firma-lbl">¿Por qué se rechaza?</label>
-                    <textarea rows="3" maxlength="300" [(ngModel)]="D.motivo" placeholder="Ej. No hay presupuesto este mes; volver a pedir en enero"></textarea>
-                    <div class="rq-btns">
-                      <button class="btn-outline" [disabled]="D.guardando" (click)="D.rechazo=false">Atrás</button>
-                      <button class="btn-danger" [disabled]="D.guardando || !String(D.motivo || '').trim()" (click)="rechazarRq()">Rechazar requisición</button>
-                    </div>
-                  </div>
-                </div>
-                <div class="cap-loading" *ngIf="D.cargando"><div class="loader-ring"></div></div>
-                <div class="inline-error" *ngIf="D.error" style="margin:0 24px 12px">{{ D.error }}</div>
-                <div class="modal-footer" *ngIf="!D.cargando && !D.firma && !D.rechazo && (D.r.puedoAutorizar || D.r.puedoAprobar || D.r.puedoCancelar)">
-                  <button class="btn-outline peligro-txt" *ngIf="D.r.puedoAutorizar || D.r.puedoAprobar" (click)="D.rechazo=true; D.error=''">Rechazar</button>
-                  <button class="btn-outline peligro-txt" *ngIf="D.r.puedoCancelar && !(D.r.puedoAutorizar || D.r.puedoAprobar)" [disabled]="D.guardando" (click)="cancelarRq()">Cancelar mi requisición</button>
-                  <button class="btn-primary" *ngIf="D.r.puedoAutorizar" (click)="pedirFirmaRq('autorizar')">✓ Autorizar</button>
-                  <button class="btn-primary" *ngIf="D.r.puedoAprobar" (click)="pedirFirmaRq('aprobar')">✓ Aprobar</button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Nueva requisición -->
-            <div class="modal-backdrop cal-fondo" *ngIf="rqNueva as N">
-              <div class="modal-card wizard rq-nueva">
-                <div class="modal-header">
-                  <div>
-                    <h2>Nueva requisición</h2>
-                    <p>Solicitud de material o equipo · FA-04-01-02</p>
-                  </div>
-                  <button class="close-button" [disabled]="N.guardando" (click)="rqNueva=null">×</button>
-                </div>
-                <div class="form-section">
-                  <!-- Quién la pide: nombre fijo; área y cargo de listas -->
-                  <div class="rq-yo">
-                    <span class="adm-av admin">{{ inicialesDe(N.nombre) }}</span>
-                    <span class="rq-yo-txt"><small>Solicita</small><b>{{ N.nombre | titlecase }}</b></span>
-                  </div>
-                  <div class="rq-sel2">
-                    <label>Área que lo solicita
-                      <select [(ngModel)]="N.areaSel" (ngModelChange)="cambioAreaRq()">
-                        <option value="" disabled>Elige el área</option>
-                        <option *ngFor="let a of rqOpc.areas" [ngValue]="a">{{ a | titlecase }}</option>
-                        <option value="__otra">Otra…</option>
-                      </select>
-                      <input *ngIf="N.areaSel==='__otra'" [(ngModel)]="N.areaOtra" maxlength="80" placeholder="Escribe el área">
-                    </label>
-                    <label>Cargo del solicitante
-                      <select [(ngModel)]="N.cargoSel">
-                        <option value="" disabled>Elige tu cargo</option>
-                        <option *ngFor="let c of cargosRq" [ngValue]="c">{{ c | titlecase }}</option>
-                        <option value="__otro">Otro…</option>
-                      </select>
-                      <input *ngIf="N.cargoSel==='__otro'" [(ngModel)]="N.cargoOtro" maxlength="80" placeholder="Escribe tu cargo">
-                    </label>
-                  </div>
-
-                  <div class="ni-paso"><span class="ni-n">1</span><b>¿Para cuándo lo necesitas?</b></div>
-                  <div class="rq-cuando">
-                    <input type="date" [(ngModel)]="N.fechaRequerida" [min]="fechaEnDias(0)">
-                    <div class="etq-rap">
-                      <button *ngFor="let o of [{t:'Mañana',d:1},{t:'En 1 semana',d:7},{t:'En 2 semanas',d:14},{t:'En 1 mes',d:30}]" [class.on]="N.fechaRequerida===fechaEnDias(o.d)" (click)="N.fechaRequerida=fechaEnDias(o.d)">{{ o.t }}</button>
-                    </div>
-                  </div>
-
-                  <div class="ni-paso"><span class="ni-n">2</span><b>¿Qué necesitas?</b></div>
-                  <div class="rq-items">
-                    <div class="rqi" *ngFor="let p of N.partidas; let i = index">
-                      <div class="rqi-top">
-                        <span class="rqp-n">{{ i + 1 }}</span>
-                        <select class="rqi-desc" [(ngModel)]="p.sel" (ngModelChange)="elegirArticuloRq(p)">
-                          <option value="" disabled>{{ p.categoria ? '¿Qué ' + (nombreCortoRq(p.categoria) | lowercase) + ' necesitas?' : '¿Qué necesitas?' }}</option>
-                          <ng-container *ngIf="p.categoria">
-                            <option *ngFor="let x of articulosRq(p.categoria)" [ngValue]="x.n">{{ x.n | titlecase }}</option>
-                          </ng-container>
-                          <ng-container *ngIf="!p.categoria">
-                            <optgroup *ngFor="let g of gruposArticulosRq" [label]="g.t">
-                              <option *ngFor="let x of g.items" [ngValue]="x.n">{{ x.n | titlecase }}</option>
-                            </optgroup>
-                          </ng-container>
-                          <option value="__otro">Otro (escribir)…</option>
-                        </select>
-                        <button class="wp-x" *ngIf="N.partidas.length > 1" title="Quitar" (click)="N.partidas.splice(i, 1)"><ico n="x"></ico></button>
-                      </div>
-                      <input *ngIf="p.sel==='__otro'" class="rqi-otro" [(ngModel)]="p.descripcion" (ngModelChange)="sugerirCategoriaRq(p)" maxlength="160" placeholder="Escribe qué necesitas">
-                      <div class="rqi-fila">
-                        <div class="rqi-cant">
-                          <button (click)="p.cantidad = mathMax(1, (+p.cantidad || 1) - 1)">−</button>
-                          <input type="number" min="1" [(ngModel)]="p.cantidad">
-                          <button (click)="p.cantidad = (+p.cantidad || 0) + 1">＋</button>
-                        </div>
-                        <select [(ngModel)]="p.unidad">
-                          <option *ngFor="let u of unidadesRq" [ngValue]="u.v">{{ u.t }}</option>
-                        </select>
-                      </div>
-                      <div class="rqi-cats">
-                        <button *ngFor="let c of categoriasRq" [class.on]="p.categoria===c.k" [title]="c.t" (click)="elegirCategoriaRq(p, c.k)"><b>{{ c.k }}</b>{{ c.corto }}</button>
-                      </div>
-                      <button class="lev-more" *ngIf="!p.verObs && !p.observaciones" (click)="p.verObs=true">＋ Agregar una observación</button>
-                      <input *ngIf="p.verObs || p.observaciones" [(ngModel)]="p.observaciones" maxlength="160" placeholder="Observaciones (ej. para el personal del tramo III)">
-                    </div>
-                    <button class="wp-add" *ngIf="N.partidas.length < 30" (click)="agregarPartidaRq()"><ico n="plus"></ico> Agregar otra cosa</button>
-                  </div>
-
-                  <div class="ni-paso"><span class="ni-n">3</span><b>Tu firma</b></div>
-                  <dz-firma [nombre]="nombreUsuario || email" rol="Solicita" [propia]="true" [miFirma]="miFirma"
-                            [(valor)]="N.img" [(papel)]="N.papel" (guardarMia)="guardarMiFirma($event)"></dz-firma>
-                </div>
-                <div class="inline-error" *ngIf="N.error" style="margin:0 24px 12px">{{ N.error }}</div>
-                <div class="modal-footer">
-                  <button class="btn-outline" [disabled]="N.guardando" (click)="rqNueva=null">Cancelar</button>
-                  <button class="btn-primary" [disabled]="N.guardando" (click)="enviarRequisicion()">
-                    <span class="mini-ring light" *ngIf="N.guardando"></span>{{ N.guardando ? 'Enviando…' : 'Enviar requisición' }}
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
+          <!-- REQUISICIONES: componente aparte -->
+          <dz-requisiciones [app]="appRef"></dz-requisiciones>
 
           <!-- REPORTE POR CATEGORÍA: componente aparte -->
           <dz-reportes [app]="appRef"></dz-reportes>
@@ -6331,7 +6547,7 @@ export class ReportesComponent {
                       <span class="doc-estado borrador" *ngIf="d.estado==='BORRADOR'">BORRADOR</span>
                       <span class="doc-estado" *ngIf="d.estado==='HISTORICO'">HISTÓRICO</span>
                       <span class="doc-firma" *ngIf="(d.tipo==='ALTA' || d.tipo==='BAJA') && d.estado!=='ANULADO'" [class.ok]="d.firmado">{{ d.firmado ? '✓ Firmado' : 'Sin firmar' }}</span>
-                      <span class="doc-firma" *ngIf="d.tipo==='REQUISICION'" [class.ok]="d.estado==='APROBADA'">{{ d.estado==='APROBADA' ? '✓ Aprobada' : 'Autorizada · falta aprobar' }}</span>
+                      <span class="doc-firma" *ngIf="d.tipo==='REQUISICION'" [class.ok]="rqAprobada(d.estado)">{{ rqAprobada(d.estado) ? '✓ Aprobada' : 'Autorizada · falta aprobar' }}</span>
                     </span>
                     <ng-container *ngIf="d.tipo==='RESGUARDO'">
                       <strong>{{ d.persona }}</strong>
@@ -7091,80 +7307,17 @@ export class ReportesComponent {
     .ini-pend ico{width:16px;height:16px}
     .top-logo{cursor:pointer}
     /* Requisiciones */
-    .rq-sel2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-    .rq-sel2 label{display:flex;flex-direction:column;gap:6px;font-size:13px!important;font-weight:700;color:#41546b;margin:0!important}
-    .rq-sel2 select,.rq-sel2 input{margin:0!important}
-    select.rqi-desc{height:46px;font-weight:600}
-    .rqi-otro{margin:0!important}
     @media(max-width:700px){.rq-sel2{grid-template-columns:1fr}}
-    .rq-tabs{display:flex;gap:6px;background:#e9eef5;border-radius:999px;padding:4px;align-self:flex-start;margin-bottom:14px;max-width:100%;overflow-x:auto}
-    .rq-tabs button{border:0;background:transparent;border-radius:999px;padding:8px 14px;font-weight:600;font-size:13.5px;color:#55667b;cursor:pointer;font-family:inherit;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
-    .rq-tabs button b{font-size:12px;background:#d8e1ec;color:#41546b;border-radius:999px;padding:1px 7px}
-    .rq-tabs button.on{background:#fff;color:#14243a;box-shadow:0 1px 4px #17263d1a}
-    .rq-tabs button.on b{background:#244c78;color:#fff}
-    .rq-list{display:flex;flex-direction:column;gap:10px}
-    .rqc{display:flex;flex-direction:column;align-items:stretch;gap:6px;width:100%;text-align:left;background:#fff;border:1.5px solid #e3e9f1;border-radius:18px;padding:14px 16px;cursor:pointer;font-family:inherit;transition:border-color .15s,box-shadow .15s}
-    .rqc:hover{border-color:#b9cbe0}
     .rqc.atender{border-color:#f0c98a;box-shadow:0 4px 14px #b8751414}
-    .rqc-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-    .rqc-folio{font-size:14px;color:#14243a;font-weight:800;letter-spacing:.02em;font-variant-numeric:tabular-nums}
-    .rqc-fecha{margin-left:auto;font-size:12.5px;color:#6b7a8d;font-weight:600}
-    .rqc-que{font-size:15px;font-weight:700;color:#14243a;line-height:1.35}
-    .rqc-quien{font-size:13px;color:#6b7a8d}
-    .rqc-accion{align-self:flex-start;font-size:13px;font-weight:700;color:#8a5a12;background:#fff4e2;border-radius:999px;padding:5px 12px}
-    .rq-pill{display:inline-flex;align-items:center;font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 10px;vertical-align:middle}
-    .rq-PENDIENTE{background:#fff4dc;color:#9a5b0b}.rq-AUTORIZADA{background:#e5eef8;color:#244c78}.rq-APROBADA{background:#e8f6ee;color:#1d7a4f}
-    .rq-RECHAZADA{background:#fdecee;color:#b23c45}.rq-CANCELADA{background:#eef1f5;color:#6b7a8d}
-    .rq-pasos{display:flex;gap:4px;margin-top:2px}
-    .rq-pasos i{flex:1;font-style:normal;font-size:11.5px;font-weight:700;color:#8a97a8;padding-top:7px;border-top:4px solid #e3e9f1;border-radius:2px}
-    .rq-pasos i.ok{color:#1d7a4f;border-top-color:#2f9e6b}
-    .rq-pasos i.no{color:#b23c45;border-top-color:#c8454d}
-    .rq-det{max-width:600px!important}
-    .rq-det h2 .rq-pill{margin-left:6px}
-    .rq-linea{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
     .rl{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;background:#f6f8fb;border-radius:14px;padding:10px 6px}
     .rl>span{width:34px;height:34px;border-radius:50%;background:#e3e9f1;color:#8a97a8;display:grid;place-items:center}
     .rl>span ico{width:17px;height:17px}
     .rl b{font-size:13px;color:#41546b}.rl small{font-size:11.5px;color:#7b889a;line-height:1.3}
     .rl.ok>span{background:#2f9e6b;color:#fff}.rl.ok b{color:#1d7a4f}
     .rl.no>span{background:#c8454d;color:#fff}.rl.no b{color:#b23c45}
-    .rq-rechazo{display:flex;flex-direction:column;gap:3px;background:#fdecee;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:13.5px;color:#7a2f35}
-    .rq-datos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
-    .rq-datos div{display:flex;flex-direction:column;border:1px solid #e6ecf3;border-radius:12px;padding:8px 10px}
-    .rq-datos small{font-size:11.5px;color:#7b889a}.rq-datos b{font-size:14px;color:#14243a}
-    .rq-partidas{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
-    .rqp{display:flex;align-items:center;gap:10px;border:1px solid #e6ecf3;border-radius:12px;padding:9px 12px}
-    .rqp-n{width:24px;height:24px;border-radius:50%;background:#eef2f7;color:#41546b;display:grid;place-items:center;font-size:12px;font-weight:800;flex-shrink:0}
-    .rqp-txt{flex:1;min-width:0;display:flex;flex-direction:column}
-    .rqp-txt b{font-size:14px;color:#14243a}.rqp-txt small{font-size:12px;color:#6b7a8d}
-    .rq-cat{font-style:normal;font-weight:800;color:#244c78;background:#e5eef8;border-radius:5px;padding:0 5px;font-size:11px}
-    .rqp-cant{display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0}
-    .rqp-cant b{font-size:17px;color:#14243a;line-height:1}.rqp-cant small{font-size:11px;color:#7b889a}
-    .rq-firmar{display:flex;flex-direction:column;gap:8px;border-top:1px solid #edf1f6;padding-top:12px;margin-top:4px}
-    .rq-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
     .peligro-txt{color:#b23c45!important;margin-right:auto}
     .rq-nueva .form-section{display:flex;flex-direction:column}
-    .rq-yo{display:flex;align-items:center;gap:12px;background:#f6f8fb;border-radius:14px;padding:10px 12px;margin-bottom:10px}
-    .rq-yo-txt{flex:1;min-width:0;display:flex;flex-direction:column}
-    .rq-yo-txt b{font-size:14.5px;color:#14243a}.rq-yo-txt small{font-size:12.5px;color:#6b7a8d}
     .rq-yo-edit{display:flex;flex-direction:column;margin-bottom:6px}
-    .rq-cuando{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
-    .rq-cuando input{max-width:220px;margin:0!important}
-    .rq-items{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
-    .rqi{border:1.5px solid #e3e9f1;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;background:#fff}
-    .rqi-top{display:flex;align-items:center;gap:8px}
-    .rqi-desc{flex:1;margin:0!important;font-size:15px!important;font-weight:600}
-    .rqi-fila{display:flex;gap:8px;align-items:center}
-    .rqi-cant{display:flex;align-items:center;border:1.5px solid #dfe6ef;border-radius:12px;overflow:hidden;flex-shrink:0}
-    .rqi-cant button{width:38px;height:40px;border:0;background:#f6f8fb;font-size:18px;color:#244c78;cursor:pointer}
-    .rqi-cant input{width:64px;height:40px;border:0!important;text-align:center;font-weight:800;font-size:16px!important;margin:0!important;box-shadow:none!important;padding:0!important}
-    .rqi-fila select{flex:1;height:44px;margin:0!important}
-    .rqi-cats{display:flex;flex-wrap:wrap;gap:6px}
-    .rqi-cats button{display:inline-flex;align-items:center;gap:5px;border:1.5px solid #e3e9f1;background:#fff;border-radius:999px;padding:5px 10px 5px 6px;font-size:12.5px;color:#41546b;cursor:pointer;font-family:inherit}
-    .rqi-cats button b{font-size:10.5px;background:#eef2f7;color:#55667b;border-radius:999px;padding:1px 6px}
-    .rqi-cats button.on{border-color:#244c78;background:#244c78;color:#fff}
-    .rqi-cats button.on b{background:#fff;color:#244c78}
-    .rqi input{margin:0!important}
     .rqi .lev-more{align-self:flex-start;padding:0}
     @media(max-width:700px){.rq-datos{grid-template-columns:1fr 1fr}.rq-linea{gap:5px}}
     .ni-res{border:1.5px solid #e6ecf3;border-radius:16px;overflow:hidden;background:#fff}
@@ -10128,15 +10281,15 @@ export class AppComponent {
     this.http.get<any[]>(this.api + '/requisiciones').subscribe({
       next: rows => {
         const ant = this.vistosRq;
-        this.vistosRq = new Map((rows || []).map(r => [r.idDocumento, r.estado + (r.puedoAutorizar || r.puedoAprobar ? '*' : '')]));
+        this.vistosRq = new Map((rows || []).map(r => [r.idDocumento, r.estado + (this.rqMeToca(r) ? '*' : '')]));
         this.requisiciones = rows || [];
         if (!ant) return;
         for (const r of rows || []) {
           const antes = ant.get(r.idDocumento);
           const ahora = this.vistosRq.get(r.idDocumento);
           if (antes === ahora) continue;
-          if ((r.puedoAutorizar || r.puedoAprobar) && !String(antes || '').endsWith('*')) {
-            this.mostrarAvisoApp(r.puedoAutorizar ? 'Requisición por autorizar' : 'Requisición por aprobar', r.folio + ' · ' + this.capitalizarNombre(r.solicitante) + ' · ' + r.resumen, 'requisiciones');
+          if (this.rqMeToca(r) && (r.porAtender || !String(antes || '').endsWith('*'))) {
+            this.mostrarAvisoApp(r.porAtender ? 'Requisición: ' + this.textoEstadoRq(r.estado).toLowerCase() : r.puedoAutorizar ? 'Requisición por autorizar' : 'Requisición por aprobar', r.folio + ' · ' + this.capitalizarNombre(r.solicitante) + ' · ' + r.resumen, 'requisiciones');
           } else if (r.mia && antes && antes.replace('*', '') !== r.estado) {
             this.mostrarAvisoApp('Tu requisición ' + r.folio + ': ' + this.textoEstadoRq(r.estado).toLowerCase(),
               r.estado === 'RECHAZADA' && r.motivoRechazo ? 'Motivo: ' + r.motivoRechazo : r.resumen, 'requisiciones');
@@ -10244,6 +10397,7 @@ export class AppComponent {
     if (this.excelModal) return () => this.excelModal = false;
     if (this.levNuevo) return () => this.levNuevo = null;
     if (this.admins) return () => this.admins = null;
+    if (this.rqPanel) return () => this.rqPanel = '';
     if (this.calAgregar) return () => this.calAgregar = null;
     if (this.columnPickerOpen) return () => this.columnPickerOpen = false;
     if (this.menuInv) return () => this.menuInv = '';
@@ -14976,6 +15130,8 @@ export class AppComponent {
   rqError = '';
   rqVista: 'atender' | 'tramite' | 'cerradas' = 'tramite';
   rqNueva: any = null;
+  rqPanel: '' | 'config' | 'qr' = '';
+  rqRevisor = false;
   rqDet: any = null;
   String = String;
   readonly categoriasRq = [
@@ -14996,6 +15152,7 @@ export class AppComponent {
   loadRequisiciones(): void {
     if (!this.logged) return;
     this.rqCargando = true;
+    this.http.get<any[]>(this.api + '/requisiciones/qr').subscribe({ next: l => this.rqRevisor = !!l?.length, error: () => { /* sin QR */ } });
     this.http.get<any[]>(this.api + '/requisiciones').subscribe({
       next: rows => {
         this.requisiciones = rows || [];
@@ -15007,12 +15164,23 @@ export class AppComponent {
     });
   }
 
-  get rqPorAtender(): number { return this.requisiciones.filter(r => r.puedoAutorizar || r.puedoAprobar).length; }
+  rqMeToca(r: any): boolean { return !!(r.puedoAutorizar || r.puedoAprobar || r.porAtender); }
+
+  rqAprobada(estado: string): boolean { return estado === 'APROBADA' || FLUJO_VALIDADO.includes(estado); }
+
+  // La requisición avanzó desde su detalle
+  cambioFlujoRq(x: any): void {
+    if (this.rqDet) { this.rqDet.r = x; this.rqDet.d = x.datos || {}; }
+    this.loadRequisiciones();
+  }
+
+  get rqPorAtender(): number { return this.requisiciones.filter(r => this.rqMeToca(r)).length; }
 
   rqCuenta(v: string): number { return this.requisiciones.filter(r => this.rqEnVista(r, v)).length; }
 
   private rqEnVista(r: any, v: string): boolean {
-    if (v === 'atender') return r.puedoAutorizar || r.puedoAprobar;
+    if (v === 'atender') return this.rqMeToca(r);
+    if (r.flujo) return (v === 'tramite') !== FLUJO_TERMINADO.includes(r.estado);
     if (v === 'tramite') return r.estado === 'PENDIENTE' || r.estado === 'AUTORIZADA';
     return !(r.estado === 'PENDIENTE' || r.estado === 'AUTORIZADA');
   }
@@ -15022,7 +15190,7 @@ export class AppComponent {
   trackRq(_: number, r: any): any { return r.idDocumento; }
 
   textoEstadoRq(e: string): string {
-    return ({ PENDIENTE: 'Por autorizar', AUTORIZADA: 'Por aprobar', APROBADA: 'Aprobada', RECHAZADA: 'Rechazada', CANCELADA: 'Cancelada' } as any)[e] || e;
+    return ESTADOS_FLUJO[e] || ({ PENDIENTE: 'Por autorizar', AUTORIZADA: 'Por aprobar', APROBADA: 'Aprobada', RECHAZADA: 'Rechazada', CANCELADA: 'Cancelada' } as any)[e] || e;
   }
 
   nombreCategoriaRq(k: string): string { return this.categoriasRq.find(c => c.k === k)?.t || ''; }
@@ -15165,7 +15333,7 @@ export class AppComponent {
     }
     n.guardando = true;
     this.http.post<any>(this.api + '/requisiciones', {
-      area: n.area, cargo: n.cargo, fechaRequerida: n.fechaRequerida, firma,
+      area: n.area, cargo: n.cargo, fechaRequerida: n.fechaRequerida, firma, motivo: n.motivo || '', proyecto: n.proyecto || '',
       partidas: partidas.map((p: any) => ({ categoria: p.categoria, descripcion: p.descripcion, cantidad: +p.cantidad, unidad: p.unidad, observaciones: p.observaciones }))
     }).subscribe({
       next: r => {
@@ -15331,7 +15499,7 @@ export class AppComponent {
 
     // Estado si no está aprobada
     const est = d.estadoRq;
-    if (est && est !== 'APROBADA') {
+    if (est && !this.rqAprobada(est)) {
       const txt = est === 'RECHAZADA' ? 'RECHAZADA' : est === 'CANCELADA' ? 'CANCELADA' : 'EN TRÁMITE';
       doc.setTextColor(est === 'RECHAZADA' || est === 'CANCELADA' ? 190 : 160, est === 'RECHAZADA' || est === 'CANCELADA' ? 60 : 110, 60);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9);
