@@ -3730,7 +3730,7 @@ export class RequisicionesComponent {
                 <span class="doc-badge" [class.baja]="d.datos.tipo==='BAJA'" [class.acta]="esActa(d.datos)" [class.resg]="d.datos.tipo==='RESGUARDO'">{{ etiquetaTipoDoc(d.datos) }}</span>
                 <div>
                   <h2>{{ tituloDoc(d.datos) }} <span class="doc-anulado" *ngIf="d.datos.anulado">ANULADO</span><span class="doc-estado borrador" *ngIf="d.datos.borrador">BORRADOR</span><span class="doc-estado" *ngIf="d.datos.historico">HISTÓRICO</span></h2>
-                  <p>Folio {{ d.datos.folio }}<ng-container *ngIf="!esActa(d.datos)"> · {{ d.datos.tipo==='ALTA' ? 'FA-04-02-03' : d.datos.tipo==='BAJA' ? 'FA-04-02-04' : d.datos.tipo==='TRANSFERENCIA' ? 'FA-04-02-05' : d.datos.tipo==='REQUISICION' ? 'FA-04-01-02' : 'FA-04-02-02' }}</ng-container> · {{ d.datos.tipo==='RESGUARDO' ? d.datos.persona?.nombre : (d.datos.sede || 'Sin sede') }}</p>
+                  <p>Folio {{ d.datos.folio || 'por asignar (formato abierto)' }}<ng-container *ngIf="!esActa(d.datos)"> · {{ d.datos.tipo==='ALTA' ? 'FA-04-02-03' : d.datos.tipo==='BAJA' ? 'FA-04-02-04' : d.datos.tipo==='TRANSFERENCIA' ? 'FA-04-02-05' : d.datos.tipo==='REQUISICION' ? 'FA-04-01-02' : 'FA-04-02-02' }}</ng-container> · {{ d.datos.tipo==='RESGUARDO' ? d.datos.persona?.nombre : (d.datos.sede || 'Sin sede') }}</p>
                 </div>
               </div>
               <button class="close-button" (click)="cerrarFormato()">×</button>
@@ -3748,7 +3748,12 @@ export class RequisicionesComponent {
               </div>
 
               <div class="doc-side">
-                <button class="ver-acta firmar-doc" *ngIf="isAdmin && d.datos.idDocumento && (d.datos.tipo==='ALTA' || d.datos.tipo==='BAJA' || d.datos.tipo==='TRANSFERENCIA') && !d.datos.anulado" (click)="abrirFirmaFormato()">
+                <button class="ver-acta firmar-doc" *ngIf="(isAdmin || canAuthorize) && d.datos.idDocumento && d.datos.borrador && (d.datos.tipo==='ALTA' || d.datos.tipo==='BAJA')" [disabled]="cerrandoFolio" (click)="cerrarFolioFormato()">
+                  <span class="ver-acta-ico"><ico n="check"></ico></span>
+                  <span class="ver-acta-txt"><b>{{ cerrandoFolio ? 'Cerrando…' : 'Cerrar formato (' + (d.datos.filas?.length || 0) + (d.datos.filas?.length === 1 ? ' bien)' : ' bienes)') }}</b><small>Formato abierto: aquí se van juntando las {{ d.datos.tipo==='ALTA' ? 'altas' : 'bajas' }} de esta sede. Al cerrarlo recibe su folio y ya se puede firmar.</small></span>
+                  <ico class="ver-acta-go" n="chev"></ico>
+                </button>
+                <button class="ver-acta firmar-doc" *ngIf="isAdmin && d.datos.idDocumento && (d.datos.tipo==='ALTA' || d.datos.tipo==='BAJA' || d.datos.tipo==='TRANSFERENCIA') && !d.datos.anulado && !d.datos.borrador" (click)="abrirFirmaFormato()">
                   <span class="ver-acta-ico"><ico n="edit"></ico></span>
                   <span class="ver-acta-txt"><b>{{ firmasDe(d.datos) ? 'Firmas (' + firmasDe(d.datos) + ' de 3)' : 'Firmar en el celular' }}</b><small>Solicitó, autorizó y validó firman con el dedo</small></span>
                   <ico class="ver-acta-go" n="chev"></ico>
@@ -6560,11 +6565,11 @@ export class RequisicionesComponent {
                   </span>
                   <span class="doc-row-main">
                     <span class="doc-row-top">
-                      <b class="chip-key">{{ d.folio }}</b>
+                      <b class="chip-key">{{ d.folio || 'ABIERTO' }}</b>
                       <span class="doc-anulado" *ngIf="d.estado==='ANULADO'">ANULADO</span>
-                      <span class="doc-estado borrador" *ngIf="d.estado==='BORRADOR'">BORRADOR</span>
+                      <span class="doc-estado borrador" *ngIf="d.estado==='BORRADOR'">{{ d.tipo==='ALTA' || d.tipo==='BAJA' ? 'ABIERTO · ' + (d.totalBienes || 1) + (d.totalBienes === 1 ? ' bien' : ' bienes') : 'BORRADOR' }}</span>
                       <span class="doc-estado" *ngIf="d.estado==='HISTORICO'">HISTÓRICO</span>
-                      <span class="doc-firma" *ngIf="(d.tipo==='ALTA' || d.tipo==='BAJA') && d.estado!=='ANULADO'" [class.ok]="d.firmado">{{ d.firmado ? '✓ Firmado' : 'Sin firmar' }}</span>
+                      <span class="doc-firma" *ngIf="(d.tipo==='ALTA' || d.tipo==='BAJA') && d.estado!=='ANULADO' && d.estado!=='BORRADOR'" [class.ok]="d.firmado">{{ d.firmado ? '✓ Firmado' : 'Sin firmar' }}</span>
                       <span class="doc-firma" *ngIf="d.tipo==='REQUISICION'" [class.ok]="rqAprobada(d.estado)">{{ rqAprobada(d.estado) ? '✓ Aprobada' : 'Autorizada · falta aprobar' }}</span>
                     </span>
                     <ng-container *ngIf="d.tipo==='RESGUARDO'">
@@ -11644,7 +11649,7 @@ export class AppComponent {
         if (response?.pendienteAutorizacion) {
           this.notificar('pendiente', 'Solicitud de baja enviada', 'Tu solicitud #' + response.idSolicitud + ' espera la autorización del administrador.');
         } else {
-          this.notificar('baja', 'Bien dado de baja', 'Ya no aparece en el inventario activo. Su formato de baja quedó guardado en Documentos.', 3500,
+          this.notificar('baja', 'Bien dado de baja', 'Ya no aparece en el inventario activo. Se agregó al formato de baja abierto de la sede; ciérralo en Documentos cuando termines.', 3500,
             { texto: '📄 Ver formato de baja', fn: () => this.verOFormato(response?.idDocumento, () => this.formatoDesdeBien('BAJA', bien, {
               folio: this.folio('BAJA', null, bien.id_bien), solicito: this.miNombre, autorizo: this.miNombre,
               observaciones: 'Baja registrada directamente por el administrador. Motivo: ' + motivo })) });
@@ -15929,6 +15934,34 @@ export class AppComponent {
     });
   }
 
+  // ----- Cerrar el formato abierto de alta / baja: recibe su folio (CE0001) -----
+  cerrandoFolio = false;
+  cerrarFolioFormato(): void {
+    const d: any = this.documento?.datos;
+    if (!d?.idDocumento || this.cerrandoFolio) return;
+    const n = (d.filas || []).length;
+    this.abrirDialogo({
+      tipo: 'confirmar', icono: '📄',
+      titulo: 'Cerrar el formato de ' + (d.tipo === 'ALTA' ? 'alta' : 'baja'),
+      mensaje: 'Lleva ' + n + (n === 1 ? ' bien' : ' bienes') + '. Al cerrarlo recibe su folio y las siguientes ' + (d.tipo === 'ALTA' ? 'altas' : 'bajas') + ' irán en un formato nuevo.',
+      textoConfirmar: 'Cerrar y asignar folio',
+      accion: terminar => {
+        this.cerrandoFolio = true;
+        this.http.post<any>(this.api + '/documentos/' + d.idDocumento + '/cerrar', {}).subscribe({
+          next: r => {
+            this.cerrandoFolio = false;
+            terminar();
+            this.cerrarFormato();
+            this.abrirDocumentoGuardado(d.idDocumento);
+            if (this.section === 'documentos') this.loadDocumentos();
+            this.notificar('exito', 'Formato cerrado', 'Folio ' + (r?.folio || '') + '. Ya se puede firmar.', 3500);
+          },
+          error: e => { this.cerrandoFolio = false; terminar(this.mensajeError(e, 'No se pudo cerrar el formato.')); }
+        });
+      }
+    });
+  }
+
   // ----- Firmas del formato de alta / baja -----
   firmasDe(d: any): number {
     const f = d?.firmas || {};
@@ -18125,7 +18158,7 @@ export class AppComponent {
     this.cerrarFormato();
     this.docGenerando = true;
     this.docError = '';
-    this.docMensaje = 'Se adjunta: ' + this.tituloDoc(datos) + ' con folio ' + datos.folio + '.';
+    this.docMensaje = 'Se adjunta: ' + this.tituloDoc(datos) + (datos.folio ? ' con folio ' + datos.folio : ' (formato abierto, sin folio)') + '.';
     this.waAviso = '';
     this.vistaDoc = 'inicio';
     try {
@@ -18136,7 +18169,7 @@ export class AppComponent {
       this.documento = {
         datos, url, blob,
         vista: this.sanitizer.bypassSecurityTrustResourceUrl(url),
-        nombre: this.tituloDoc(datos) + ' ' + datos.folio + '.pdf'
+        nombre: this.tituloDoc(datos) + ' ' + (datos.folio || 'borrador') + '.pdf'
       };
     } catch {
       this.notificar('error', 'No se generó el formato', 'Ocurrió un problema al crear el PDF. Inténtalo de nuevo.', 0);
@@ -18186,7 +18219,7 @@ export class AppComponent {
     if (numero.length === 10) numero = '52' + numero; // México
     const resg = d.datos.tipo === 'RESGUARDO';
     const bien: any = resg ? { inventario: (d.datos as any).persona?.nombre, descripcion: (d.datos as any).totalBienes + ' bienes' } : (d.datos.filas || [])[0];
-    const texto = this.tituloDoc(d.datos) + ' · Folio ' + d.datos.folio +
+    const texto = this.tituloDoc(d.datos) + ' · Folio ' + (d.datos.folio || 'por asignar') +
       (bien ? '\n' + [bien.inventario, bien.descripcion].filter(x => x).join(' · ') : '') +
       (d.datos.sede ? '\nSede: ' + d.datos.sede : '') +
       '\n\nTe comparto el PDF del formato (va adjunto).';
@@ -19189,8 +19222,8 @@ export class AppComponent {
     // Datos generales (los mismos recuadros del formato en papel)
     let y = this.encabezadoCalidad(doc, logo, tipo, ACENTO) + 5;
     const cajas: [string, string, number][] = trans
-      ? [['FOLIO', d.folio, 36], ['FECHA DE SOLICITUD', d.fecha, 40], ['SEDE ORIGEN', x.sedeOrigen || d.sede || '—', 47], ['SEDE DESTINO', x.sedeDestino || d.sede || '—', 47]]
-      : [['SEDE', d.sede || '—', 70], ['FOLIO', d.folio, 46], ['FECHA DE SOLICITUD', d.fecha, 56]];
+      ? [['FOLIO', d.folio || 'POR ASIGNAR', 36], ['FECHA DE SOLICITUD', d.fecha, 40], ['SEDE ORIGEN', x.sedeOrigen || d.sede || '—', 47], ['SEDE DESTINO', x.sedeDestino || d.sede || '—', 47]]
+      : [['SEDE', d.sede || '—', 70], ['FOLIO', d.folio || 'POR ASIGNAR', 46], ['FECHA DE SOLICITUD', d.fecha, 56]];
     let cx = X;
     cajas.forEach(([l, v, w]) => {
       doc.setFillColor(...CLARO); doc.roundedRect(cx, y, w, 14, 2, 2, 'F');
@@ -19229,7 +19262,7 @@ export class AppComponent {
     };
     cabTabla();
     filas.forEach((f, n) => {
-      const celdas = [String(n + 1), may(f.inventario), may(f.descripcion), may(f.modeloSerie || 'SIN MODELO')];
+      const celdas = [String(n + 1), may(f.inventario), may(f.descripcion) + (f.anulado ? ' (ANULADO)' : ''), may(f.modeloSerie || 'SIN MODELO')];
       if (trans) celdas.push(may(f.origen || ''));
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8);
       // Hasta dos renglones por celda; el alto de la fila lo marca la celda más larga
@@ -19242,10 +19275,12 @@ export class AppComponent {
       if (n % 2 === 0) { doc.setFillColor(...CLARO); doc.rect(X, y, W, alto, 'F'); }
       let tx = X;
       lineas.forEach((l, i) => {
-        doc.setFont('helvetica', i === 1 ? 'bold' : 'normal'); doc.setTextColor(...NAVY);
+        doc.setFont('helvetica', i === 1 ? 'bold' : 'normal');
+        if (f.anulado) doc.setTextColor(170, 178, 190); else doc.setTextColor(...NAVY);
         doc.text(l, tx + 2.5, y + (l.length > 1 ? 4.3 : alto / 2 + 1.3), { lineHeightFactor: 1.2 });
         tx += cols[i];
       });
+      if (f.anulado) { doc.setDrawColor(194, 65, 75); doc.setLineWidth(0.3); doc.line(X + 2, y + alto / 2, R - 2, y + alto / 2); }
       y += alto;
     });
     doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, y, R, y);
@@ -19308,10 +19343,11 @@ export class AppComponent {
     for (let p = 1; p <= paginas; p++) {
       doc.setPage(p);
       if (d.anulado) this.marcaAgua(doc, 'ANULADO', [194, 65, 75], 165);
+      else if (d.borrador) this.marcaAgua(doc, 'BORRADOR', [110, 125, 145], 165);
       doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, 264, R, 264);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
       doc.text(cal.clave + ' · Rev. ' + cal.revision + ' · DOZZER Construcción y Asesoría S.A. de C.V.', X, 269);
-      doc.text('Folio ' + (d.folio || '') + (paginas > 1 ? ' · Página ' + p + ' de ' + paginas : '') + ' · Generado el ' + sello, R, 269, { align: 'right' });
+      doc.text('Folio ' + (d.folio || 'por asignar') + (paginas > 1 ? ' · Página ' + p + ' de ' + paginas : '') + ' · Generado el ' + sello, R, 269, { align: 'right' });
     }
     return doc.output('blob');
   }
@@ -19579,7 +19615,7 @@ export class AppComponent {
         } else {
           if (esNuevo && response?.clave) formulario.clave = response.clave;
           this.notificar('exito', esNuevo ? '¡Bien creado!' : 'Bien modificado',
-            esNuevo ? 'Clave asignada: ' + (response?.clave || '—') + '. Su formato de alta quedó guardado en Documentos.' : 'Los cambios se guardaron correctamente.',
+            esNuevo ? 'Clave asignada: ' + (response?.clave || '—') + '. Se agregó al formato de alta abierto de la sede; ciérralo en Documentos cuando termines de registrar.' : 'Los cambios se guardaron correctamente.',
             3500, esNuevo && this.isAdmin
               ? { texto: '📄 Ver formato de alta', fn: () => this.verOFormato(response?.idDocumento, () => this.formatoDesdeDatos('ALTA', formulario, {
                     folio: this.folio('ALTA', null, response?.id_bien ?? formulario.clave), solicito: this.miNombre, autorizo: this.miNombre,
@@ -19618,7 +19654,7 @@ export class AppComponent {
             if (response?.pendienteAutorizacion) {
               this.notificar('pendiente', 'Solicitud de baja enviada', 'Tu solicitud #' + response.idSolicitud + ' espera la autorización del administrador.');
             } else {
-              this.notificar('baja', 'Bien dado de baja', 'Ya no aparece en el inventario activo. Su formato de baja quedó guardado en Documentos.', 3500,
+              this.notificar('baja', 'Bien dado de baja', 'Ya no aparece en el inventario activo. Se agregó al formato de baja abierto de la sede; ciérralo en Documentos cuando termines.', 3500,
                 bien ? { texto: '📄 Ver formato de baja', fn: () => this.verOFormato(response?.idDocumento, () => this.formatoDesdeBien('BAJA', bien, {
                   folio: this.folio('BAJA', null, bien.id_bien), solicito: this.miNombre, autorizo: this.miNombre,
                   observaciones: 'Baja registrada directamente por el administrador.' })) } : undefined);
