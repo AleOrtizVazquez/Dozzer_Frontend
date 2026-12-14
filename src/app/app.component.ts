@@ -3477,6 +3477,17 @@ export class RequisicionesComponent {
             </div>
             <button class="close-button" [disabled]="fd.guardando" (click)="firmaDoc=null">×</button>
           </div>
+          <div class="form-section" *ngIf="fd.editable">
+            <p class="df-nota">Como en el formato en papel: nombre y cargo de quien solicitó y de quien autorizó.</p>
+            <div class="form-grid">
+              <div><label>Solicitó · nombre</label><input [(ngModel)]="fd.personas.solicito.nombre" maxlength="120"></div>
+              <div><label>Solicitó · cargo</label><input [(ngModel)]="fd.personas.solicito.cargo" maxlength="120" placeholder="Ej. Auxiliar administrativo"></div>
+              <div><label>Autorizó · nombre</label><input [(ngModel)]="fd.personas.autorizo.nombre" maxlength="120"></div>
+              <div><label>Autorizó · cargo</label><input [(ngModel)]="fd.personas.autorizo.cargo" maxlength="120" placeholder="Ej. Jefa de departamento fiscal / contable"></div>
+            </div>
+            <label>Observaciones</label>
+            <textarea [(ngModel)]="fd.observaciones" rows="3" maxlength="1500" placeholder="Ej. Estos bienes se recolectaron del campamento de Irapuato…"></textarea>
+          </div>
           <div class="form-section">
             <div class="df-lista">
               <dz-firma *ngFor="let f of fd.lugares" [nombre]="f.nombre" [rol]="f.rol" [actual]="f.actual"
@@ -3488,7 +3499,7 @@ export class RequisicionesComponent {
             <button class="btn-outline" [disabled]="fd.guardando" (click)="firmaDoc=null">Cancelar</button>
             <button class="btn-primary" [disabled]="fd.guardando" (click)="guardarFirmaFormato()">
               <span class="mini-ring light" *ngIf="fd.guardando"></span>
-              {{ fd.guardando ? 'Guardando…' : '✓ Guardar firmas' }}
+              {{ fd.guardando ? 'Guardando…' : fd.editable ? '✓ Guardar' : '✓ Guardar firmas' }}
             </button>
           </div>
         </div>
@@ -3719,7 +3730,7 @@ export class RequisicionesComponent {
                 <span class="doc-badge" [class.baja]="d.datos.tipo==='BAJA'" [class.acta]="esActa(d.datos)" [class.resg]="d.datos.tipo==='RESGUARDO'">{{ etiquetaTipoDoc(d.datos) }}</span>
                 <div>
                   <h2>{{ tituloDoc(d.datos) }} <span class="doc-anulado" *ngIf="d.datos.anulado">ANULADO</span><span class="doc-estado borrador" *ngIf="d.datos.borrador">BORRADOR</span><span class="doc-estado" *ngIf="d.datos.historico">HISTÓRICO</span></h2>
-                  <p>Folio {{ d.datos.folio }}<ng-container *ngIf="!esActa(d.datos)"> · {{ d.datos.tipo==='ALTA' ? 'FA-04-02-03' : d.datos.tipo==='BAJA' ? 'FA-04-02-04' : d.datos.tipo==='TRANSFERENCIA' ? 'Transferencia' : d.datos.tipo==='REQUISICION' ? 'FA-04-01-02' : 'FA-04-02-02' }}</ng-container> · {{ d.datos.tipo==='RESGUARDO' ? d.datos.persona?.nombre : (d.datos.sede || 'Sin sede') }}</p>
+                  <p>Folio {{ d.datos.folio }}<ng-container *ngIf="!esActa(d.datos)"> · {{ d.datos.tipo==='ALTA' ? 'FA-04-02-03' : d.datos.tipo==='BAJA' ? 'FA-04-02-04' : d.datos.tipo==='TRANSFERENCIA' ? 'FA-04-02-05' : d.datos.tipo==='REQUISICION' ? 'FA-04-01-02' : 'FA-04-02-02' }}</ng-container> · {{ d.datos.tipo==='RESGUARDO' ? d.datos.persona?.nombre : (d.datos.sede || 'Sin sede') }}</p>
                 </div>
               </div>
               <button class="close-button" (click)="cerrarFormato()">×</button>
@@ -6517,7 +6528,7 @@ export class RequisicionesComponent {
               </button>
               <button class="inv-tile t-transfer" (click)="docsVista='TRANSFERENCIA'">
                 <span class="tile-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13l-3-3M20 16H7l3 3"/></svg></span>
-                <span class="tile-text"><strong>Transferencia</strong><small>Cuando un bien pasa a otra persona</small></span>
+                <span class="tile-text"><strong>Transferencia</strong><small>Formato FA-04-02-05 · cambio de sede o de persona</small></span>
                 <span class="tile-num">{{ docsCargando && !documentosLista.length ? '…' : conteoDocs('TRANSFERENCIA') }}<em>formatos</em></span>
                 <span class="tile-go">Ver transferencias →</span>
               </button>
@@ -8669,6 +8680,7 @@ export class RequisicionesComponent {
     .cola-item.err{border-color:#efc4c7;background:#fdf6f6}
     .cola-item.err small{color:#bd4b52}
     .df-lista{display:flex;flex-direction:column;gap:12px}
+    .df-nota{margin:0 0 10px;font-size:13px;color:var(--muted,#6e7887)}
     .cierre-firma{display:flex;flex-direction:column;gap:6px;padding:8px 0;border-bottom:1px solid #eef1f5}
     .cierre-firma:last-child{border-bottom:0}
     .chk{display:flex;flex-direction:column;gap:10px;margin-top:6px}
@@ -15929,15 +15941,19 @@ export class AppComponent {
     const f = d.firmas || {};
     this.firmaDoc = {
       id: d.idDocumento, folio: d.folio, titulo: this.tituloDoc(d),
-      lugares: d.tipo === 'TRANSFERENCIA' ? [
-        { k: 'solicito', nombre: this.titulo(d.entrega && !String(d.entrega).startsWith('Varios') ? d.entrega : ''), rol: 'Entrega', actual: f.solicito },
-        { k: 'autorizo', nombre: this.titulo(d.recibe || ''), rol: 'Recibe', actual: f.autorizo },
-        { k: 'valido', nombre: d.autorizo, rol: 'Autorizó', actual: f.valido }
-      ] : [
+      // Igual que en los formatos en papel (alta, baja y transferencia): Solicitó, Autorizó y Validó
+      lugares: [
         { k: 'solicito', nombre: d.solicito, rol: 'Solicitó', actual: f.solicito },
         { k: 'autorizo', nombre: d.autorizo, rol: 'Autorizó', actual: f.autorizo },
-        { k: 'valido', nombre: 'Ing. Juan Carlos Zuno Muñiz', rol: 'Validó', actual: f.valido }
+        { k: 'valido', nombre: d.valido || 'Juan Carlos Zuno Muñiz', rol: 'Validó', actual: f.valido }
       ],
+      editable: this.isAdmin || this.canAuthorize,
+      personas: {
+        solicito: { nombre: d.solicito || '', cargo: d.solicitoCargo || '' },
+        autorizo: { nombre: d.autorizo || '', cargo: d.autorizoCargo || '' }
+      },
+      observaciones: d.observaciones || '',
+      original: JSON.stringify([d.solicito || '', d.solicitoCargo || '', d.autorizo || '', d.autorizoCargo || '', d.observaciones || '']),
       papel: {}, img: {}, guardando: false, error: ''
     };
   }
@@ -15950,9 +15966,13 @@ export class AppComponent {
       if (z.papel[l.k]) { if (l.actual) firmas[l.k] = ''; continue; }   // firmará en papel
       if (z.img[l.k]) firmas[l.k] = z.img[l.k];                        // nueva firma
     }
-    if (!Object.keys(firmas).length) { z.error = 'Agrega al menos una firma (o cierra si no van a firmar ahora).'; return; }
+    const p = z.personas;
+    const cambiaron = z.editable && JSON.stringify([p.solicito.nombre, p.solicito.cargo, p.autorizo.nombre, p.autorizo.cargo, z.observaciones]) !== z.original;
+    if (!Object.keys(firmas).length && !cambiaron) { z.error = 'Agrega al menos una firma (o cierra si no van a firmar ahora).'; return; }
+    const cuerpo: any = { firmas };
+    if (cambiaron) { cuerpo.personas = p; cuerpo.observaciones = z.observaciones; }
     z.guardando = true; z.error = '';
-    this.http.post<any>(this.api + '/documentos/' + z.id + '/firmas', { firmas }).subscribe({
+    this.http.post<any>(this.api + '/documentos/' + z.id + '/firmas', cuerpo).subscribe({
       next: () => {
         const id = z.id;
         this.firmaDoc = null;
@@ -19103,262 +19123,195 @@ export class AppComponent {
     } catch { return null; }
   }
 
-  // Formato de Alta/Baja — diseño "Institucional moderno" (propuesta A elegida).
-  // Contenido guiado por los formatos oficiales FA-04-02-03 / FA-04-02-04.
-  // Las firmas quedan como espacio vacío: ahí irá la imagen de la firma de cada persona.
+  // Sello de Calidad de cada formato: clave, fecha de emisión y número de revisión. No cambian.
+  private static readonly CALIDAD: Record<string, { titulo: string; clave: string; emision?: string; revision: string }> = {
+    ALTA: { titulo: 'ALTA', clave: 'FA-04-02-03', emision: '01 DE JUNIO DEL 2026', revision: '0' },
+    BAJA: { titulo: 'BAJA', clave: 'FA-04-02-04', emision: '01 DE JUNIO DEL 2026', revision: '0' },
+    TRANSFERENCIA: { titulo: 'TRANSFERENCIA DE BIENES', clave: 'FA-04-02-05', emision: '01 DE JUNIO DEL 2026', revision: '0' },
+    RESGUARDO: { titulo: 'RESGUARDO DE INVENTARIOS', clave: 'FA-04-02-02', revision: '2' }
+  };
+
+  // Encabezado como en los formatos en papel: logo | razón social y nombre del formato | clave, emisión y revisión.
+  // Regresa la altura donde termina.
+  private encabezadoCalidad(doc: jsPDF, logo: string | null, tipo: string, acento: [number, number, number]): number {
+    const c = AppComponent.CALIDAD[tipo];
+    const X = 20, W = 176, R = X + W, Y = 12, H = 24, WL = 48, WR = 54;
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(23, 38, 61); doc.setLineWidth(0.45); doc.roundedRect(X, Y, W, H, 1.5, 1.5);
+    doc.setLineWidth(0.25); doc.line(X + WL, Y, X + WL, Y + H); doc.line(R - WR, Y, R - WR, Y + H);
+    if (logo) {
+      const lw = 40, lh = lw * 227 / 879;
+      try { doc.addImage(logo, 'PNG', X + (WL - lw) / 2, Y + (H - lh) / 2, lw, lh, 'logo', 'FAST'); } catch { /* sin logo */ }
+    }
+    const cx = X + WL + (W - WL - WR) / 2;
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(7.2); doc.setTextColor(110, 120, 135);
+    doc.text('DOZZER CONSTRUCCIÓN Y ASESORÍA S.A. DE C.V.', cx, Y + 7.5, { align: 'center' });
+    doc.setFontSize(c.titulo.length > 14 ? 13 : 17); doc.setTextColor(23, 38, 61);
+    doc.text(c.titulo, cx, Y + 16, { align: 'center' });
+    doc.setDrawColor(...acento); doc.setLineWidth(0.9); doc.line(cx - 12, Y + 19.2, cx + 12, Y + 19.2);
+    const filas: [string, string][] = [['CLAVE', c.clave], ['FECHA DE EMISIÓN', c.emision || ''], ['NO. DE REVISIÓN', c.revision]]
+      .filter(f => f[1]) as [string, string][];
+    const rh = H / filas.length;
+    filas.forEach(([l, v], i) => {
+      const fy = Y + i * rh;
+      if (i) { doc.setDrawColor(214, 220, 229); doc.setLineWidth(0.25); doc.line(R - WR, fy, R, fy); }
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(5.8); doc.setTextColor(110, 120, 135);
+      doc.text(l, R - WR + 3, fy + rh / 2 - 0.6);
+      doc.setFontSize(8); doc.setTextColor(23, 38, 61);
+      doc.text(v, R - WR + 3, fy + rh / 2 + 3);
+    });
+    return Y + H;
+  }
+
+  // Alta (FA-04-02-03), Baja (FA-04-02-04) y Transferencia (FA-04-02-05).
+  // Misma información que los formatos en papel, más la ficha del bien y el "de dónde viene" en transferencias.
   private async crearPdfFormato(d: FormatoDoc): Promise<Blob> {
     if (this.esActa(d)) return this.crearPdfActa(d as any);
     if (d.tipo === 'RESGUARDO') return this.crearPdfResguardo(d as any);
-    if (d.tipo === 'TRANSFERENCIA') return this.crearPdfTransferencia(d as any);
     if (d.tipo === 'REQUISICION') return this.crearPdfRequisicion(d as any);
+    const x: any = d;
+    const tipo = d.tipo, trans = tipo === 'TRANSFERENCIA';
     type RGB = [number, number, number];
     const NAVY: RGB = [23, 38, 61], AZUL: RGB = [36, 76, 120], GRIS: RGB = [110, 120, 135];
     const CLARO: RGB = [244, 246, 250], LINEA: RGB = [214, 220, 229];
-    const ACENTO: RGB = d.tipo === 'ALTA' ? [33, 131, 90] : [194, 65, 75];
+    const ACENTO: RGB = tipo === 'ALTA' ? [33, 131, 90] : tipo === 'BAJA' ? [194, 65, 75] : [45, 93, 147];
+    const cal = AppComponent.CALIDAD[tipo];
     const doc = new jsPDF({ unit: 'mm', format: 'letter', compress: true });
-    const X = 20, W = 176, R = X + W;
-    const ajustar = (t: string, ancho: number) => {
-      t = String(t || '');
-      if (doc.getTextWidth(t) <= ancho) return t;
-      while (t.length && doc.getTextWidth(t + '...') > ancho) t = t.slice(0, -1);
-      return t + '...';
+    const X = 20, W = 176, R = X + W, LIMITE = 250;
+    const ajustar = (t: any, ancho: number) => this.ajustarTexto(doc, String(t ?? ''), ancho);
+    const may = (t: any) => String(t ?? '').toUpperCase();
+    const seccion = (titulo: string, y: number) => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...AZUL); doc.text(titulo, X, y);
     };
-    const seccion = (titulo: string, y: number, color: RGB = AZUL) => {
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...color);
-      doc.text(titulo, X, y);
-    };
-
-    // Encabezado
     const logo = await this.cargarLogo();
-    if (logo) {
-      try { doc.addImage(logo, 'PNG', X, 15, 52, 52 * 227 / 879, 'logo', 'FAST'); } catch { /* sin logo */ }
-    }
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(17); doc.setTextColor(...NAVY);
-    doc.text('FORMATO DE ' + d.tipo, R, 21, { align: 'right' });
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
-    doc.text('Clave ' + (d.tipo === 'ALTA' ? 'FA-04-02-03' : 'FA-04-02-04') + '   ·   Revisión 0   ·   Emisión 01/06/2026', R, 27, { align: 'right' });
-    doc.setDrawColor(...NAVY); doc.setLineWidth(0.8); doc.line(X, 34, R, 34);
-    doc.setDrawColor(...ACENTO); doc.setLineWidth(0.8); doc.line(R - 30, 34, R, 34);
+    const nuevaHoja = () => { doc.addPage(); return this.encabezadoCalidad(doc, logo, tipo, ACENTO) + 8; };
 
-    // Datos generales
-    const cajas: [string, string][] = [['SEDE', d.sede || '—'], ['FOLIO', d.folio], ['FECHA DE SOLICITUD', d.fecha]];
-    const anchosCaja = [50, 46, 76];
-    let x = X;
-    cajas.forEach(([l, v], i) => {
-      doc.setFillColor(...CLARO); doc.roundedRect(x, 40, anchosCaja[i], 15, 2, 2, 'F');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...GRIS); doc.text(l, x + 4, 45.5);
-      doc.setFontSize(11); doc.setTextColor(...NAVY); doc.text(ajustar(v, anchosCaja[i] - 8), x + 4, 51.5);
-      x += anchosCaja[i] + 2;
+    // Datos generales (los mismos recuadros del formato en papel)
+    let y = this.encabezadoCalidad(doc, logo, tipo, ACENTO) + 5;
+    const cajas: [string, string, number][] = trans
+      ? [['FOLIO', d.folio, 36], ['FECHA DE SOLICITUD', d.fecha, 40], ['SEDE ORIGEN', x.sedeOrigen || d.sede || '—', 47], ['SEDE DESTINO', x.sedeDestino || d.sede || '—', 47]]
+      : [['SEDE', d.sede || '—', 70], ['FOLIO', d.folio, 46], ['FECHA DE SOLICITUD', d.fecha, 56]];
+    let cx = X;
+    cajas.forEach(([l, v, w]) => {
+      doc.setFillColor(...CLARO); doc.roundedRect(cx, y, w, 14, 2, 2, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(6.6); doc.setTextColor(...GRIS); doc.text(l, cx + 3.5, y + 5);
+      doc.setFontSize(10.5); doc.setTextColor(...NAVY); doc.text(ajustar(may(v), w - 7), cx + 3.5, y + 10.8);
+      cx += w + 2;
     });
+    y += 14 + 9;
 
-    // Tabla de bienes (solo las filas con datos)
-    seccion(d.tipo === 'ALTA' ? 'BIENES QUE SE DAN DE ALTA' : 'BIENES QUE SE DAN DE BAJA', 66);
-    const cols = [14, 30, 82, 50];
-    const titulos = ['Núm.', 'Inventario', 'Descripción del bien', 'Modelo / Serie'];
-    doc.setFillColor(...NAVY); doc.rect(X, 69, W, 8, 'F');
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(255, 255, 255);
-    x = X; titulos.forEach((t, i) => { doc.text(t, x + 3, 74.2); x += cols[i]; });
-    let y = 77;
-    doc.setFont('helvetica', 'normal');
-    d.filas.forEach((f, n) => {
-      if (n % 2 === 0) { doc.setFillColor(...CLARO); doc.rect(X, y, W, 10, 'F'); }
-      doc.setFontSize(8.5); doc.setTextColor(...NAVY);
-      const celdas = [String(n + 1), f.inventario, f.descripcion, f.modeloSerie];
-      x = X;
-      celdas.forEach((t, i) => {
-        const ancho = cols[i] - 5;
-        if (doc.getTextWidth(String(t || '')) <= ancho || i < 2) {
-          doc.text(ajustar(String(t || ''), ancho), x + 3, y + 6);
-        } else {
-          doc.setFontSize(7);
-          const renglones = doc.splitTextToSize(String(t), ancho);
-          if (renglones.length === 1) doc.text(renglones[0], x + 3, y + 6);
-          else doc.text([renglones[0], ajustar(renglones.slice(1).join(' '), ancho)], x + 3, y + 4.2, { lineHeightFactor: 1.15 });
-          doc.setFontSize(8.5);
-        }
-        x += cols[i];
-      });
+    // Transferencia: quién entrega y quién recibe (información extra al formato en papel)
+    if (trans) {
+      const dest = x.destino || {};
+      const caja = (bx: number, titulo: string, nombre: string, linea: string) => {
+        doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.roundedRect(bx, y - 4, 86, 15, 2, 2);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(6.6); doc.setTextColor(...GRIS); doc.text(titulo, bx + 3.5, y + 0.5);
+        doc.setFontSize(9); doc.setTextColor(...NAVY); doc.text(ajustar(may(nombre || '—'), 79), bx + 3.5, y + 5.3);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(7.4); doc.setTextColor(...GRIS); doc.text(ajustar(linea, 79), bx + 3.5, y + 9);
+      };
+      caja(X, 'ENTREGA (TENÍA EL BIEN)', String(x.entrega || ''), '');
+      doc.setDrawColor(...ACENTO); doc.setLineWidth(0.7); doc.line(X + 87, y + 1.5, X + 89, y + 3.5); doc.line(X + 89, y + 3.5, X + 87, y + 5.5);
+      caja(X + 90, 'RECIBE', String(x.recibe || ''),
+        [dest.ubicacion, dest.sede].filter(Boolean).join(' · ') + (dest.usuario && dest.usuario !== x.recibe ? ' · Usuario: ' + dest.usuario : ''));
+      y += 11 + 9;
+    }
+
+    // Relación de bienes
+    const filas: any[] = d.filas || [];
+    seccion((tipo === 'ALTA' ? 'BIENES QUE SE DAN DE ALTA' : tipo === 'BAJA' ? 'BIENES QUE SE DAN DE BAJA' : 'BIENES QUE SE TRANSFIEREN') + ' (' + filas.length + ')', y);
+    const cols = trans ? [10, 23, 61, 41, 41] : [12, 26, 84, 54];
+    const titulos = trans ? ['Núm.', 'Inventario', 'Descripción del bien', 'Modelo / Serie', 'Estaba en / con'] : ['Núm.', 'Inventario', 'Descripción del bien', 'Modelo / Serie'];
+    const cabTabla = () => {
+      doc.setFillColor(...NAVY); doc.rect(X, y + 2.5, W, 7.5, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.6); doc.setTextColor(255, 255, 255);
+      let tx = X; titulos.forEach((t, i) => { doc.text(t, tx + 2.5, y + 7.4); tx += cols[i]; });
       y += 10;
+    };
+    cabTabla();
+    filas.forEach((f, n) => {
+      const celdas = [String(n + 1), may(f.inventario), may(f.descripcion), may(f.modeloSerie || 'SIN MODELO')];
+      if (trans) celdas.push(may(f.origen || ''));
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.8);
+      // Hasta dos renglones por celda; el alto de la fila lo marca la celda más larga
+      const lineas = celdas.map((t, i) => {
+        const l: string[] = doc.splitTextToSize(t, cols[i] - 4.5);
+        return l.length > 2 ? [l[0], ajustar(l.slice(1).join(' '), cols[i] - 4.5)] : l;
+      });
+      const alto = Math.max(...lineas.map(l => l.length)) > 1 ? 11 : 8;
+      if (y + alto > LIMITE) { y = nuevaHoja(); cabTabla(); }
+      if (n % 2 === 0) { doc.setFillColor(...CLARO); doc.rect(X, y, W, alto, 'F'); }
+      let tx = X;
+      lineas.forEach((l, i) => {
+        doc.setFont('helvetica', i === 1 ? 'bold' : 'normal'); doc.setTextColor(...NAVY);
+        doc.text(l, tx + 2.5, y + (l.length > 1 ? 4.3 : alto / 2 + 1.3), { lineHeightFactor: 1.2 });
+        tx += cols[i];
+      });
+      y += alto;
     });
     doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, y, R, y);
-
-    // Detalle del bien (cuando es uno solo)
-    const detalle = (d.detalle || []).filter(c => c.valor && c.valor.trim());
     y += 8;
-    if (d.filas.length === 1 && detalle.length) {
+
+    // Ficha del bien (cuando es uno solo): información adicional que el papel no traía
+    const detalle = (d.detalle || []).filter(c => c.valor && String(c.valor).trim());
+    if (filas.length === 1 && detalle.length) {
+      if (y + 10 + Math.ceil(detalle.length / 3) * 11 > LIMITE) y = nuevaHoja();
+      seccion('INFORMACIÓN DEL BIEN', y);
+      y += 5.5;
       detalle.forEach((c, i) => {
-        const cx = X + (i % 3) * 59, cy = y + Math.floor(i / 3) * 12;
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(6.8); doc.setTextColor(...GRIS); doc.text(c.etiqueta.toUpperCase(), cx, cy);
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...NAVY); doc.text(ajustar(c.valor, 56), cx, cy + 4.6);
+        const dx = X + (i % 3) * 59, dy = y + Math.floor(i / 3) * 11;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(6.4); doc.setTextColor(...GRIS); doc.text(c.etiqueta.toUpperCase(), dx, dy);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.3); doc.setTextColor(...NAVY); doc.text(ajustar(c.valor, 56), dx, dy + 4.4);
       });
-      y += Math.ceil(detalle.length / 3) * 12 + 6;
+      y += Math.ceil(detalle.length / 3) * 11 + 4;
     }
 
     // Observaciones
-    seccion(d.tipo === 'ALTA' ? 'OBSERVACIONES' : 'MOTIVO Y OBSERVACIONES', y);
-    doc.setFillColor(...CLARO); doc.roundedRect(X, y + 3, W, 26, 2, 2, 'F');
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
-    const lineas = doc.splitTextToSize(d.observaciones || 'Sin observaciones.', W - 8).slice(0, 5);
-    doc.text(lineas, X + 4, y + 9.5);
-    y += 3 + 26 + 13;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.3);
+    const obs: string[] = doc.splitTextToSize(d.observaciones || 'Sin observaciones.', W - 8).slice(0, 8);
+    const altoObs = Math.max(16, obs.length * 4 + 8);
+    if (y + altoObs + 52 > LIMITE + 12) y = nuevaHoja();
+    seccion('OBSERVACIONES', y);
+    doc.setFillColor(...CLARO); doc.roundedRect(X, y + 2.5, W, altoObs, 2, 2, 'F');
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.3); doc.setTextColor(...NAVY);
+    doc.text(obs, X + 4, y + 8.5);
+    y += 2.5 + altoObs + 9;
 
-    // Firmas: espacio vacío para la imagen de la firma, línea, nombre y rol
-    seccion('FIRMAS', y);
-    const espacioFirma = (fx: number, fy: number, w: number, nombre: string, rol: string, firma?: string) => {
-      if (firma) {
-        try { doc.addImage(firma, 'PNG', fx + w / 2 - 22, fy + 2, 44, 22); } catch { /* firma ilegible */ }
-      } else {
-        doc.setDrawColor(...LINEA); doc.setLineWidth(0.3);
-        (doc as any).setLineDashPattern([1.2, 1.2], 0);
-        doc.roundedRect(fx + 4, fy, w - 8, 22, 2, 2);
-        (doc as any).setLineDashPattern([], 0);
-        doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(170, 178, 190);
-        doc.text('Espacio para firma', fx + w / 2, fy + 12, { align: 'center' });
+    // Firmas: Solicitó, Autorizó y Validó (Jefe de Recursos Materiales), con nombre y cargo
+    const firmas = d.firmas || {};
+    const lugares = [
+      { rol: 'SOLICITÓ', nombre: d.solicito, cargo: x.solicitoCargo, img: firmas.solicito },
+      { rol: 'AUTORIZÓ', nombre: d.autorizo, cargo: x.autorizoCargo, img: firmas.autorizo },
+      { rol: 'VALIDÓ', nombre: x.valido || 'Juan Carlos Zuno Muñiz', cargo: x.validoCargo || 'Jefe de Recursos Materiales', img: firmas.valido }
+    ];
+    lugares.forEach((l, i) => {
+      const fx = X + i * 59, w = 58;
+      doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.roundedRect(fx, y, w, 46, 2, 2);
+      doc.setFillColor(...NAVY); doc.roundedRect(fx, y, w, 6.5, 2, 2, 'F'); doc.rect(fx, y + 3, w, 3.5, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.6); doc.setTextColor(255, 255, 255);
+      doc.text(l.rol, fx + w / 2, y + 4.5, { align: 'center' });
+      if (l.img) { try { doc.addImage(l.img, 'PNG', fx + w / 2 - 21, y + 8, 42, 20); } catch { /* firma ilegible */ } }
+      doc.setDrawColor(...NAVY); doc.setLineWidth(0.35); doc.line(fx + 5, y + 30, fx + w - 5, y + 30);
+      if (l.nombre) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(7.6); doc.setTextColor(...NAVY);
+        doc.text(ajustar(may(l.nombre), w - 6), fx + w / 2, y + 34.5, { align: 'center' });
       }
-      doc.setDrawColor(...NAVY); doc.setLineWidth(0.35);
-      doc.line(fx + 4, fy + 26, fx + w - 4, fy + 26);
-      if (nombre) {
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...NAVY);
-        doc.text(ajustar(nombre.toUpperCase(), w - 6), fx + w / 2, fy + 30.5, { align: 'center' });
-      } else {
-        doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(170, 178, 190);
-        doc.text('Nombre y cargo', fx + w / 2, fy + 30.5, { align: 'center' });
-      }
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
-      doc.text(rol, fx + w / 2, fy + 34.5, { align: 'center' });
-    };
-    const fy = Math.min(y + 5, 222);
-    espacioFirma(X, fy, 58, d.solicito, 'Solicitó', d.firmas?.solicito);
-    espacioFirma(X + 59, fy, 58, d.autorizo, 'Autorizó', d.firmas?.autorizo);
-    // Valida siempre el Jefe de recursos materiales (alta y baja)
-    espacioFirma(X + 118, fy, 58, 'Ing. Juan Carlos Zuno Muñiz', 'Validó · Jefe de recursos materiales', d.firmas?.valido);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
+      const cargo: string[] = doc.splitTextToSize(l.cargo ? may(l.cargo) : (l.nombre ? '' : 'NOMBRE, CARGO Y FIRMA'), w - 6).slice(0, 2);
+      doc.text(cargo, fx + w / 2, y + 38.5, { align: 'center', lineHeightFactor: 1.15 });
+    });
 
-    if (d.anulado) {
-      try { (doc as any).setGState(new (doc as any).GState({ opacity: 0.18 })); } catch { /* sin transparencia */ }
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(72); doc.setTextColor(194, 65, 75);
-      doc.text('ANULADO', 108, 165, { align: 'center', angle: 32 });
-      try { (doc as any).setGState(new (doc as any).GState({ opacity: 1 })); } catch { /* sin transparencia */ }
-    }
-
-    // Pie de página
-    doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, 264, R, 264);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
-    doc.text('DOZZER Construcción y Asesoría S.A. de C.V.', X, 269);
+    // Marca de anulado y pie en todas las hojas
+    const paginas = doc.getNumberOfPages();
     const ahora = new Date();
     const sello = ahora.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' +
       ahora.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
-    doc.text('Folio ' + d.folio + ' · Generado en DOZZER el ' + sello, R, 269, { align: 'right' });
-
-    return doc.output('blob');
-  }
-
-  // Transferencia: el bien pasa a otra persona. Mismo estilo que Alta/Baja.
-  private async crearPdfTransferencia(d: any): Promise<Blob> {
-    type RGB = [number, number, number];
-    const NAVY: RGB = [23, 38, 61], AZUL: RGB = [36, 76, 120], GRIS: RGB = [110, 120, 135];
-    const CLARO: RGB = [244, 246, 250], LINEA: RGB = [214, 220, 229], ACENTO: RGB = [45, 93, 147];
-    const doc = new jsPDF({ unit: 'mm', format: 'letter', compress: true });
-    const X = 20, W = 176, R = X + W, LIMITE = 246;
-    const ajustar = (t: any, ancho: number) => this.ajustarTexto(doc, String(t ?? ''), ancho);
-    const seccion = (titulo: string, y: number) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...AZUL); doc.text(titulo, X, y); };
-    const logo = await this.cargarLogo();
-    const encabezado = () => {
-      if (logo) { try { doc.addImage(logo, 'PNG', X, 15, 52, 52 * 227 / 879, 'logo', 'FAST'); } catch { /* sin logo */ } }
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(16); doc.setTextColor(...NAVY);
-      doc.text('FORMATO DE TRANSFERENCIA', R, 21, { align: 'right' });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
-      doc.text('Cambio de responsable de bienes   ·   Folio ' + (d.folio || ''), R, 27, { align: 'right' });
-      doc.setDrawColor(...NAVY); doc.setLineWidth(0.8); doc.line(X, 34, R, 34);
-      doc.setDrawColor(...ACENTO); doc.setLineWidth(0.8); doc.line(R - 30, 34, R, 34);
-    };
-    encabezado();
-    const cajas: [string, string][] = [['SEDE', d.sede || '—'], ['FOLIO', d.folio || ''], ['FECHA', d.fecha || '']];
-    const anchos = [50, 46, 76];
-    let x = X;
-    cajas.forEach(([l, v], i) => {
-      doc.setFillColor(...CLARO); doc.roundedRect(x, 40, anchos[i], 15, 2, 2, 'F');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...GRIS); doc.text(l, x + 4, 45.5);
-      doc.setFontSize(11); doc.setTextColor(...NAVY); doc.text(ajustar(v, anchos[i] - 8), x + 4, 51.5);
-      x += anchos[i] + 2;
-    });
-    // Quién entrega y quién recibe
-    const dest = d.destino || {};
-    seccion('TRANSFERENCIA', 64);
-    const caja = (cx: number, titulo: string, nombre: string, lineas: string[]) => {
-      doc.setFillColor(...CLARO); doc.roundedRect(cx, 67, 86, 24, 2, 2, 'F');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...GRIS); doc.text(titulo, cx + 4, 72.5);
-      doc.setFontSize(10.5); doc.setTextColor(...NAVY); doc.text(ajustar(nombre || '—', 78), cx + 4, 78.5);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
-      lineas.filter(Boolean).slice(0, 2).forEach((t, i) => doc.text(ajustar(t, 78), cx + 4, 83.5 + i * 4.2));
-    };
-    caja(X, 'ENTREGA', this.titulo(d.entrega || ''), []);
-    doc.setDrawColor(...ACENTO); doc.setLineWidth(0.7); doc.line(X + 86.8, 76.5, X + 89, 79); doc.line(X + 89, 79, X + 86.8, 81.5);
-    caja(X + 90, 'RECIBE', this.titulo(d.recibe || ''), [
-      [dest.ubicacion, dest.sede].filter(Boolean).map((t: string) => this.titulo(t)).join(' · '),
-      dest.usuario && dest.usuario !== d.recibe ? 'Usuario directo: ' + this.titulo(dest.usuario) : ''
-    ]);
-    // Tabla de bienes
-    let y = 100;
-    seccion('BIENES QUE SE TRANSFIEREN', y);
-    const cols = [10, 26, 64, 76];
-    const titulos = ['Núm.', 'Inventario', 'Descripción del bien', 'Estaba en / con'];
-    const cabTabla = () => {
-      doc.setFillColor(...NAVY); doc.rect(X, y + 3, W, 8, 'F');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(255, 255, 255);
-      let cx = X; titulos.forEach((t, i) => { doc.text(t, cx + 3, y + 8.2); cx += cols[i]; });
-      y += 11;
-    };
-    cabTabla();
-    (d.filas || []).forEach((fi: any, n: number) => {
-      if (y + 10 > LIMITE) { doc.addPage(); encabezado(); y = 42; cabTabla(); }
-      if (n % 2 === 0) { doc.setFillColor(...CLARO); doc.rect(X, y, W, 10, 'F'); }
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8.3); doc.setTextColor(...NAVY);
-      const desc = [fi.descripcion, fi.modeloSerie].filter((t: any) => t && String(t).trim()).join(' · ');
-      const celdas = [String(n + 1), fi.inventario, desc, this.titulo(fi.origen || '')];
-      let cx = X;
-      celdas.forEach((t, i) => { doc.text(ajustar(t, cols[i] - 5), cx + 3, y + 6.2); cx += cols[i]; });
-      y += 10;
-    });
-    doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, y, R, y);
-    // Motivo
-    y += 9;
-    if (y + 60 > 262) { doc.addPage(); encabezado(); y = 44; }
-    seccion('MOTIVO Y OBSERVACIONES', y);
-    doc.setFillColor(...CLARO); doc.roundedRect(X, y + 3, W, 18, 2, 2, 'F');
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...NAVY);
-    doc.text(doc.splitTextToSize(d.observaciones || 'Sin observaciones.', W - 8).slice(0, 3), X + 4, y + 9.5);
-    y += 3 + 18 + 12;
-    // Firmas: entrega, recibe y autoriza
-    seccion('FIRMAS', y);
-    const firma = (fx: number, nombre: string, rol: string, img?: string) => {
-      const fy = y + 5, w = 58;
-      if (img) { try { doc.addImage(img, 'PNG', fx + w / 2 - 22, fy + 2, 44, 22); } catch { /* firma ilegible */ } }
-      else {
-        doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); (doc as any).setLineDashPattern([1.2, 1.2], 0);
-        doc.roundedRect(fx + 4, fy, w - 8, 22, 2, 2); (doc as any).setLineDashPattern([], 0);
-        doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(170, 178, 190); doc.text('Espacio para firma', fx + w / 2, fy + 12, { align: 'center' });
-      }
-      doc.setDrawColor(...NAVY); doc.setLineWidth(0.35); doc.line(fx + 4, fy + 26, fx + w - 4, fy + 26);
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(...NAVY);
-      doc.text(ajustar((nombre || 'Nombre').toUpperCase(), w - 6), fx + w / 2, fy + 30.5, { align: 'center' });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...GRIS); doc.text(rol, fx + w / 2, fy + 34.5, { align: 'center' });
-    };
-    firma(X, d.entrega && !String(d.entrega).startsWith('Varios') ? d.entrega : '', 'Entrega', d.firmas?.solicito);
-    firma(X + 59, d.recibe || '', 'Recibe', d.firmas?.autorizo);
-    firma(X + 118, d.autorizo || '', 'Autorizó', d.firmas?.valido);
-    if (d.anulado) {
-      try { (doc as any).setGState(new (doc as any).GState({ opacity: 0.18 })); } catch { /* */ }
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(72); doc.setTextColor(194, 65, 75);
-      doc.text('ANULADO', 108, 165, { align: 'center', angle: 32 });
-      try { (doc as any).setGState(new (doc as any).GState({ opacity: 1 })); } catch { /* */ }
-    }
-    const paginas = doc.getNumberOfPages();
     for (let p = 1; p <= paginas; p++) {
       doc.setPage(p);
+      if (d.anulado) this.marcaAgua(doc, 'ANULADO', [194, 65, 75], 165);
       doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, 264, R, 264);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
-      doc.text('DOZZER Construcción y Asesoría S.A. de C.V.', X, 269);
-      doc.text('Folio ' + (d.folio || '') + (paginas > 1 ? ' · Página ' + p + ' de ' + paginas : ''), R, 269, { align: 'right' });
+      doc.text(cal.clave + ' · Rev. ' + cal.revision + ' · DOZZER Construcción y Asesoría S.A. de C.V.', X, 269);
+      doc.text('Folio ' + (d.folio || '') + (paginas > 1 ? ' · Página ' + p + ' de ' + paginas : '') + ' · Generado el ' + sello, R, 269, { align: 'right' });
     }
     return doc.output('blob');
   }
@@ -19379,18 +19332,17 @@ export class AppComponent {
     };
     const logo = await this.cargarLogo();
 
+    // Encabezado con el sello de Calidad (FA-04-02-02, revisión 2); en las hojas siguientes, el nombre del resguardante
     const encabezado = (completo: boolean) => {
-      if (logo) { try { doc.addImage(logo, 'PNG', X, 15, completo ? 52 : 40, (completo ? 52 : 40) * 227 / 879, 'logo', 'FAST'); } catch { /* sin logo */ } }
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(completo ? 16 : 12.5); doc.setTextColor(...NAVY);
-      doc.text('RESGUARDO DE INVENTARIOS', R, 21, { align: 'right' });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
-      doc.text('Clave ' + (d.formato || 'FA-04-02-02') + '   ·   Revisión ' + (d.revision || '2') + (completo ? '' : '   ·   ' + (per.nombre || '')), R, 27, { align: 'right' });
-      doc.setDrawColor(...NAVY); doc.setLineWidth(0.8); doc.line(X, 34, R, 34);
-      doc.setDrawColor(...ACENTO); doc.setLineWidth(0.8); doc.line(R - 30, 34, R, 34);
+      this.encabezadoCalidad(doc, logo, 'RESGUARDO', ACENTO);
+      if (!completo) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
+        doc.text('RESGUARDANTE: ' + String(per.nombre || '').toUpperCase(), X, 40.5);
+      }
     };
 
     // Columnas de la tabla (suman W)
-    const cols = [7, 36, 34, 19, 29, 24, 10, 17];
+    const cols = [7, 34, 31, 18, 28, 22, 10, 26];
     const titulos = ['#', 'Nombre', 'Descripción', 'Clave', 'Modelo / Serie', 'Área', 'Pzas', 'Estado'];
     const cabeceraTabla = (y: number) => {
       doc.setFillColor(...NAVY); doc.rect(X, y, W, 7.5, 'F');
@@ -19430,11 +19382,14 @@ export class AppComponent {
       if (y + 7 > LIMITE) {
         doc.addPage();
         encabezado(false);
-        y = cabeceraTabla(40);
+        y = cabeceraTabla(43);
       }
       if (n % 2 === 0) { doc.setFillColor(...CLARO); doc.rect(X, y, W, 7, 'F'); }
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7.4); doc.setTextColor(...NAVY);
-      const celdas = [String(n + 1), f.nombre, f.descripcion || '—', String(f.clave || '') + marca(f), f.modeloSerie, f.area, String(f.piezas ?? 1), f.estado || '—'];
+      // Estado como en el formato en papel: BUEN ESTADO / REGULAR / MAL ESTADO
+      const est = String(f.estado || '').toUpperCase();
+      const estado = est === 'BUENO' ? 'BUEN ESTADO' : est === 'MALO' ? 'MAL ESTADO' : est || '—';
+      const celdas = [String(n + 1), f.nombre, f.descripcion || '—', String(f.clave || '') + marca(f), f.modeloSerie, f.area, String(f.piezas ?? 1), estado];
       x = X;
       celdas.forEach((t, i) => {
         if (i === 3) doc.setFont('helvetica', 'bold');
@@ -19493,8 +19448,8 @@ export class AppComponent {
       doc.text(rol, fx + w / 2, fy + 34.5, { align: 'center' });
     };
     espacioFirma(X + 4, y + 5, 80, per.nombre || '', 'Nombre y firma del resguardante', firma?.resguardante);
-    espacioFirma(X + 92, y + 5, 80, firma?.responsableNombre || ('Ing. ' + (d.recursosNombre || 'Juan Carlos Zuno Muñiz')),
-      'Nombre y firma del ' + String(d.recursosCargo || 'Jefe de recursos materiales').toLowerCase(), firma?.responsable);
+    espacioFirma(X + 92, y + 5, 80, firma?.responsableNombre || d.recursosNombre || 'Juan Carlos Zuno Muñiz',
+      'Nombre y firma del ' + String(d.recursosCargo || 'Jefe de Recursos Materiales').toLowerCase(), firma?.responsable);
     if (firma?.fecha) {
       doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(...GRIS);
       doc.text('Firmado en DOZZER el ' + firma.fecha + (firma.conforme === false ? ' · con diferencias señaladas' : ' · de conformidad'), X + W / 2, y + 47, { align: 'center' });
@@ -19511,7 +19466,7 @@ export class AppComponent {
       if (d.historico) this.marcaAgua(doc, 'HISTÓRICO', [110, 125, 145], 165);
       doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, 264, R, 264);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
-      doc.text('DOZZER Construcción y Asesoría S.A. de C.V.', X, 269);
+      doc.text((d.formato || 'FA-04-02-02') + ' · Rev. ' + (d.revision || '2') + ' · DOZZER Construcción y Asesoría S.A. de C.V.', X, 269);
       doc.text('Folio ' + (d.folio || '') + ' · Página ' + i + ' de ' + paginas + ' · Generado el ' + sello, R, 269, { align: 'right' });
     }
     return doc.output('blob');
