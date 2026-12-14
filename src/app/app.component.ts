@@ -3854,6 +3854,18 @@ export class RequisicionesComponent {
       </div>
 
       <!-- AVISO DE RESULTADO (creado, modificado, eliminado...) -->
+      <!-- Alta o baja en curso: los bienes que se registran seguidos van en el mismo formato -->
+      <div class="op-barra" *ngIf="opVisible as o" [class.baja]="o.tipo==='BAJA'">
+        <span class="op-ico"><ico [n]="o.tipo==='ALTA' ? 'plus' : 'trash'"></ico></span>
+        <span class="op-txt">
+          <b>{{ o.pendiente ? 'Solicitud de ' + (o.tipo==='ALTA' ? 'alta' : 'baja') : (o.tipo==='ALTA' ? 'Alta' : 'Baja') }} en curso{{ o.folio ? ' · ' + o.folio : '' }}</b>
+          <small>{{ o.n }} {{ o.n===1 ? 'bien' : 'bienes' }} en el mismo formato{{ o.tipo==='BAJA' ? ' · elige otro bien y dale Baja' : '' }}</small>
+        </span>
+        <button class="op-btn" *ngIf="o.tipo==='ALTA'" (click)="newBien()"><ico n="plus"></ico>Otro bien</button>
+        <button class="op-btn" *ngIf="o.idDocumento" (click)="abrirDocumentoGuardado(o.idDocumento)"><ico n="file"></ico>Formato</button>
+        <button class="op-btn fin" (click)="terminarOperacion()">Terminar</button>
+      </div>
+
       <div class="aviso-backdrop" *ngIf="aviso" (click)="cerrarAviso()">
         <div class="aviso-card" [ngClass]="'av-' + aviso.tipo" (click)="$event.stopPropagation()" role="status" aria-live="polite">
           <div class="aviso-ico">
@@ -4391,6 +4403,10 @@ export class RequisicionesComponent {
                     <input [(ngModel)]="k.confirma" autocomplete="off" autocapitalize="characters" spellcheck="false" [placeholder]="claveBaja(k.b)">
                   </label>
                   <p class="bj-aviso">{{ isAdmin ? 'Dejará de aparecer en el inventario. El registro y su formato de baja se conservan.' : 'El bien sigue activo hasta que el administrador autorice la baja.' }}</p>
+                  <p class="op-nota" *ngIf="opActiva('BAJA') as o">
+                    Se agregará {{ o.pendiente ? 'a la solicitud de baja' : 'a la baja' }} en curso{{ o.folio ? ' ' + o.folio : '' }} ({{ o.n }} {{ o.n===1 ? 'bien' : 'bienes' }}), en el mismo formato.
+                    <button type="button" (click)="terminarOperacion()">Mejor empezar una baja nueva</button>
+                  </p>
                 </div>
                 <div class="inline-error" *ngIf="k.error" style="margin:0 24px 12px">{{ k.error }}</div>
                 <div class="modal-footer">
@@ -4633,9 +4649,15 @@ export class RequisicionesComponent {
                   </ng-container>
                 </div>
 
+                <p class="op-nota" *ngIf="!bien.idBien && opActiva('ALTA') as o">
+                  <b *ngIf="opGuardado" class="op-ok">{{ opGuardado }}<br></b>
+                  Se agregará {{ o.pendiente ? 'a la solicitud de alta' : 'al alta' }} en curso{{ o.folio ? ' ' + o.folio : '' }} ({{ o.n }} {{ o.n===1 ? 'bien' : 'bienes' }}), en el mismo formato.
+                  <button type="button" (click)="terminarOperacion()">Mejor empezar un alta nueva</button>
+                </p>
                 <div class="modal-footer">
                   <button class="btn-outline" (click)="editing=false">Cancelar</button>
-                  <button class="btn-primary" [disabled]="saving" (click)="saveBien()">
+                  <button class="btn-outline" *ngIf="!bien.idBien" [disabled]="saving" (click)="otroAlGuardar=true; saveBien()" title="Guarda este bien y deja el formulario listo para el siguiente, en la misma alta">Guardar y agregar otro</button>
+                  <button class="btn-primary" [disabled]="saving" (click)="otroAlGuardar=false; saveBien()">
                     {{ saving ? 'Guardando...' : (bien.idBien ? 'Guardar cambios' : 'Guardar bien') }}
                   </button>
                 </div>
@@ -7644,6 +7666,25 @@ export class RequisicionesComponent {
     .bj-confirma b{font-family:"SFMono-Regular",Consolas,monospace;color:#a3262e;letter-spacing:.4px}
     .bj-confirma input{font-family:"SFMono-Regular",Consolas,monospace;letter-spacing:.6px;text-transform:uppercase}
     .bj-aviso{margin:0;font-size:13px;color:#6b7a8d}
+    .op-barra{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:8px;background:#14243a;color:#fff;border-radius:18px;padding:8px 8px 8px 10px;box-shadow:0 18px 44px #0b172859;animation:fadeUp .2s ease backwards;width:max-content;max-width:calc(100vw - 20px);border-left:5px solid #21835a}
+    .op-barra.baja{border-left-color:#c2414b}
+    .op-ico{width:32px;height:32px;border-radius:10px;background:#ffffff1a;display:grid;place-items:center;flex:none}
+    .op-txt{display:flex;flex-direction:column;min-width:0;margin-right:4px}
+    .op-txt b{font-size:13.5px;white-space:nowrap}
+    .op-txt small{font-size:11.5px;color:#b9c6d8}
+    .op-btn{display:inline-flex;align-items:center;gap:5px;border:0;background:#ffffff1f;color:#fff;border-radius:11px;padding:8px 11px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap}
+    .op-btn:hover{background:#ffffff33}
+    .op-btn.fin{background:#fff;color:#14243a}
+    .op-nota{margin:0 24px 12px;padding:10px 12px;border-radius:12px;background:#eef6f1;color:#1f5e43;font-size:13px;line-height:1.45}
+    .op-ok{color:#21835a}
+    .op-nota button{border:0;background:none;padding:0;margin-left:4px;color:#245c9c;font:inherit;font-weight:600;text-decoration:underline;cursor:pointer}
+    .bj .op-nota{margin:10px 0 0;background:#fbeeee;color:#8a2a32}
+    @media (max-width:760px){.op-barra{bottom:calc(80px + env(safe-area-inset-bottom))}}   /* arriba del botón SOS */
+    @media (max-width:640px){
+      .op-barra{flex-wrap:wrap;width:calc(100vw - 20px);border-radius:16px}
+      .op-txt{flex:1 1 calc(100% - 50px)}
+      .op-btn{flex:1;justify-content:center}
+    }
     .bj-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:44px;padding:0 20px;border:0;border-radius:11px;background:#c0352f;color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:opacity .15s}
     .bj-btn:disabled{opacity:.35;cursor:default}
     @media(max-width:1280px){.fi-datos{grid-template-columns:repeat(2,minmax(0,1fr))}.fi-datos>div:nth-child(3){border-left:0}.fi-datos>div:nth-child(n+3){border-top:1px solid #f0f2f6}}
@@ -11616,6 +11657,47 @@ export class AppComponent {
     return hayFiltro && this.bienesVista.length > 1 && this.bienesVista.length <= 500;
   }
 
+  // ===== Alta / baja en curso =====
+  // Un alta (o una baja) es un solo formato con uno o varios bienes. Los bienes que se registran seguidos
+  // llevan el mismo "lote" y el servidor los pone en el mismo formato (con su folio desde el primero).
+  // Se termina con "Terminar", al cambiar de alta a baja, o sola tras 45 minutos sin movimiento.
+  operacion: { tipo: 'ALTA' | 'BAJA'; lote: string; n: number; idDocumento?: number; folio?: string; pendiente: boolean; ultimo: number } | null = null;
+  otroAlGuardar = false;
+  opGuardado = '';   // aviso dentro del formulario al usar "Guardar y agregar otro"
+  private static readonly OP_VIGENCIA = 45 * 60000;
+
+  opActiva(tipo: 'ALTA' | 'BAJA') {
+    const o = this.operacion;
+    return o && o.tipo === tipo && o.n > 0 && Date.now() - o.ultimo < AppComponent.OP_VIGENCIA ? o : null;
+  }
+
+  get opVisible() {
+    const o = this.operacion;
+    return o ? this.opActiva(o.tipo) : null;
+  }
+
+  private loteDe(tipo: 'ALTA' | 'BAJA'): string {
+    const o = this.opActiva(tipo);
+    if (o) return o.lote;
+    const lote = 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    this.operacion = { tipo, lote, n: 0, pendiente: false, ultimo: Date.now() };
+    return lote;
+  }
+
+  private sumarOperacion(lote: string, r: any): void {
+    const o = this.operacion;
+    if (!o || o.lote !== lote) return;
+    o.pendiente = !!r?.pendienteAutorizacion;
+    o.n = r?.bienesEnFormato || o.n + 1;
+    if (r?.idDocumento) o.idDocumento = r.idDocumento;
+    if (r?.folio) o.folio = r.folio;
+    o.ultimo = Date.now();
+  }
+
+  terminarOperacion(): void {
+    this.operacion = null;
+  }
+
   qrAbierto: any = null;
   baja: any = null;
   readonly motivosBaja = ['Dañado', 'Obsoleto', 'Extraviado', 'Robo', 'Donación', 'Otro'];
@@ -11642,15 +11724,21 @@ export class AppComponent {
     const bien = k.b, id = bien.id_bien;
     const motivo = k.motivo + (String(k.detalle || '').trim() ? ': ' + String(k.detalle).trim() : '');
     k.guardando = true; k.error = '';
-    this.http.delete<any>(this.api + '/bienes/' + id, { params: { motivo } }).subscribe({
+    const lote = this.loteDe('BAJA');
+    this.http.delete<any>(this.api + '/bienes/' + id, { params: { motivo, lote } }).subscribe({
       next: response => {
+        this.sumarOperacion(lote, response);
+        const enCurso = this.operacion?.lote === lote && this.operacion.n > 1;
         this.baja = null;
         this.bienSeleccionado = null;
         this.bienAbierto = null;
         if (response?.pendienteAutorizacion) {
-          this.notificar('pendiente', 'Solicitud de baja enviada', 'Tu solicitud #' + response.idSolicitud + ' espera la autorización del administrador.');
+          this.notificar('pendiente', 'Solicitud de baja enviada', 'Tu solicitud #' + response.idSolicitud + ' espera la autorización del administrador.' +
+            ' Si das de baja otro bien ahora, va en la misma solicitud.');
         } else {
-          this.notificar('baja', 'Bien dado de baja', 'Ya no aparece en el inventario activo. Se agregó al formato de baja abierto de la sede; ciérralo en Documentos cuando termines.', 3500,
+          this.notificar('baja', 'Bien dado de baja', 'Ya no aparece en el inventario activo. ' + (enCurso
+              ? 'Se agregó a la baja ' + (response?.folio || '') + ' (' + this.operacion!.n + ' bienes).'
+              : 'Formato de baja ' + (response?.folio || '') + '. Si das de baja otro bien ahora, va en este mismo formato.'), 3500,
             { texto: '📄 Ver formato de baja', fn: () => this.verOFormato(response?.idDocumento, () => this.formatoDesdeBien('BAJA', bien, {
               folio: this.folio('BAJA', null, bien.id_bien), solicito: this.miNombre, autorizo: this.miNombre,
               observaciones: 'Baja registrada directamente por el administrador. Motivo: ' + motivo })) });
@@ -12698,6 +12786,7 @@ export class AppComponent {
   }
 
   newBien(): void {
+    this.opGuardado = '';
     this.bienOriginal = null;
     this.claveManual = false;
     this.claveInfo = null;
@@ -19603,9 +19692,12 @@ export class AppComponent {
     const esNuevo = !this.bien.idBien;
     if (!this.bien.idBien && !this.claveManual && !String(this.bien.clave || '').trim() && this.claveInfo?.local) this.bien.clave = this.claveInfo.clave;
     const formulario = { ...this.bien };
+    const lote = esNuevo ? this.loteDe('ALTA') : '';
+    const otro = esNuevo && this.otroAlGuardar;
+    this.otroAlGuardar = false;
     const req = this.bien.idBien
       ? this.http.put(this.api + '/bienes/' + this.bien.idBien, this.bien)
-      : this.http.post(this.api + '/bienes', this.bien);
+      : this.http.post(this.api + '/bienes', { ...this.bien, lote });
 
     req.subscribe({
       next: (response: any) => {
@@ -19614,13 +19706,26 @@ export class AppComponent {
         this.bienOriginal = null;
         this.quitarFotoAlta();
         terminar?.();
-        if (response?.pendienteAutorizacion) {
+        if (esNuevo) this.sumarOperacion(lote, response);
+        const n = this.operacion?.lote === lote ? this.operacion.n : 1;
+        if (otro) {
+          // Formulario listo para el siguiente bien de la misma alta (conserva sede y ubicación)
+          const base = { idUbicacion: formulario.idUbicacion, idResponsableArea: formulario.idResponsableArea, idUsuarioDirecto: formulario.idUsuarioDirecto };
+          const aviso = '✓ ' + this.titulo(formulario.articulo || 'Bien') + (response?.clave ? ' (' + response.clave + ')' : '') + (response?.pendienteAutorizacion ? ' agregado a la solicitud.' : ' guardado.') + ' Captura el siguiente.';
+          this.newBien();
+          Object.assign(this.bien, base);
+          this.opGuardado = aviso;
+          setTimeout(() => { if (this.opGuardado === aviso) this.opGuardado = ''; }, 6000);
+        } else if (response?.pendienteAutorizacion) {
           this.notificar('pendiente', 'Solicitud enviada',
-            'Tu solicitud #' + response.idSolicitud + (esNuevo ? ' de alta' : ' de cambio') + ' espera la autorización del administrador.');
+            'Tu solicitud #' + response.idSolicitud + (esNuevo ? ' de alta' : ' de cambio') + ' espera la autorización del administrador.' +
+            (esNuevo ? (n > 1 ? ' Van ' + n + ' bienes en la misma solicitud de alta.' : ' Si registras otro bien ahora, va en la misma solicitud.') : ''));
         } else {
           if (esNuevo && response?.clave) formulario.clave = response.clave;
           this.notificar('exito', esNuevo ? '¡Bien creado!' : 'Bien modificado',
-            esNuevo ? 'Clave asignada: ' + (response?.clave || '—') + '. Se agregó al formato de alta abierto de la sede; ciérralo en Documentos cuando termines de registrar.' : 'Los cambios se guardaron correctamente.',
+            esNuevo ? 'Clave asignada: ' + (response?.clave || '—') + '. ' + (n > 1
+                ? 'Se agregó al alta ' + (response?.folio || '') + ' (' + n + ' bienes en el mismo formato).'
+                : 'Formato de alta ' + (response?.folio || '') + '. Si registras otro bien ahora, va en este mismo formato.') : 'Los cambios se guardaron correctamente.',
             3500, esNuevo && this.isAdmin
               ? { texto: '📄 Ver formato de alta', fn: () => this.verOFormato(response?.idDocumento, () => this.formatoDesdeDatos('ALTA', formulario, {
                     folio: this.folio('ALTA', null, response?.id_bien ?? formulario.clave), solicito: this.miNombre, autorizo: this.miNombre,
@@ -19659,7 +19764,7 @@ export class AppComponent {
             if (response?.pendienteAutorizacion) {
               this.notificar('pendiente', 'Solicitud de baja enviada', 'Tu solicitud #' + response.idSolicitud + ' espera la autorización del administrador.');
             } else {
-              this.notificar('baja', 'Bien dado de baja', 'Ya no aparece en el inventario activo. Se agregó al formato de baja abierto de la sede; ciérralo en Documentos cuando termines.', 3500,
+              this.notificar('baja', 'Bien dado de baja', 'Ya no aparece en el inventario activo. Formato de baja ' + (response?.folio || '') + '.', 3500,
                 bien ? { texto: '📄 Ver formato de baja', fn: () => this.verOFormato(response?.idDocumento, () => this.formatoDesdeBien('BAJA', bien, {
                   folio: this.folio('BAJA', null, bien.id_bien), solicito: this.miNombre, autorizo: this.miNombre,
                   observaciones: 'Baja registrada directamente por el administrador.' })) } : undefined);
