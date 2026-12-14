@@ -2939,8 +2939,9 @@ export class ReportesComponent {
           </section>
   `,
   styles: [`
+    /* Sin alto propio: cuando no se muestra Requisiciones no debe dejar un hueco arriba de las demás secciones */
     :host{display:contents}
-    :host{display:block;min-height:100vh;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#243247}
+    .rq{font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#243247}
     *{box-sizing:border-box}
     .btn-nuevo{display:inline-flex;align-items:center;gap:7px}
     .btn-nuevo ico{width:18px;height:18px}
@@ -3750,7 +3751,7 @@ export class RequisicionesComponent {
               <div class="doc-side">
                 <button class="ver-acta firmar-doc" *ngIf="(isAdmin || canAuthorize) && d.datos.idDocumento && d.datos.borrador && (d.datos.tipo==='ALTA' || d.datos.tipo==='BAJA')" [disabled]="cerrandoFolio" (click)="cerrarFolioFormato()">
                   <span class="ver-acta-ico"><ico n="check"></ico></span>
-                  <span class="ver-acta-txt"><b>{{ cerrandoFolio ? 'Cerrando…' : 'Cerrar formato (' + (d.datos.filas?.length || 0) + (d.datos.filas?.length === 1 ? ' bien)' : ' bienes)') }}</b><small>Formato abierto: aquí se van juntando las {{ d.datos.tipo==='ALTA' ? 'altas' : 'bajas' }} de esta sede. Al cerrarlo recibe su folio y ya se puede firmar.</small></span>
+                  <span class="ver-acta-txt"><b>{{ cerrandoFolio ? 'Cerrando…' : 'Cerrar formato (' + (d.datos.filas?.length || 0) + (d.datos.filas?.length === 1 ? ' bien)' : ' bienes)') }}</b><small>Al cerrarlo recibe su folio y se puede firmar</small></span>
                   <ico class="ver-acta-go" n="chev"></ico>
                 </button>
                 <button class="ver-acta firmar-doc" *ngIf="isAdmin && d.datos.idDocumento && (d.datos.tipo==='ALTA' || d.datos.tipo==='BAJA' || d.datos.tipo==='TRANSFERENCIA') && !d.datos.anulado && !d.datos.borrador" (click)="abrirFirmaFormato()">
@@ -6565,9 +6566,9 @@ export class RequisicionesComponent {
                   </span>
                   <span class="doc-row-main">
                     <span class="doc-row-top">
-                      <b class="chip-key">{{ d.folio || 'ABIERTO' }}</b>
+                      <b class="chip-key" *ngIf="d.folio">{{ d.folio }}</b>
                       <span class="doc-anulado" *ngIf="d.estado==='ANULADO'">ANULADO</span>
-                      <span class="doc-estado borrador" *ngIf="d.estado==='BORRADOR'">{{ d.tipo==='ALTA' || d.tipo==='BAJA' ? 'ABIERTO · ' + (d.totalBienes || 1) + (d.totalBienes === 1 ? ' bien' : ' bienes') : 'BORRADOR' }}</span>
+                      <span class="doc-estado borrador" *ngIf="d.estado==='BORRADOR'">{{ d.tipo==='ALTA' || d.tipo==='BAJA' ? 'SIN FOLIO · ' + (d.totalBienes || 1) + (d.totalBienes === 1 ? ' bien' : ' bienes') : 'BORRADOR' }}</span>
                       <span class="doc-estado" *ngIf="d.estado==='HISTORICO'">HISTÓRICO</span>
                       <span class="doc-firma" *ngIf="(d.tipo==='ALTA' || d.tipo==='BAJA') && d.estado!=='ANULADO' && d.estado!=='BORRADOR'" [class.ok]="d.firmado">{{ d.firmado ? '✓ Firmado' : 'Sin firmar' }}</span>
                       <span class="doc-firma" *ngIf="d.tipo==='REQUISICION'" [class.ok]="rqAprobada(d.estado)">{{ rqAprobada(d.estado) ? '✓ Aprobada' : 'Autorizada · falta aprobar' }}</span>
@@ -8255,7 +8256,7 @@ export class RequisicionesComponent {
     .doc-action:hover{background:#f4f7fb;border-color:#c9d6e6}
     .doc-action>span{width:34px;height:34px;border-radius:9px;background:#eef3f9;color:#244c78;display:grid;place-items:center;font-size:17.5px;flex-shrink:0}
     .doc-action strong{display:block;font-size:14.5px;color:#25364c}
-    .doc-action small{display:block;font-size:12.5px;color:#8d99a9;margin-top:2px;word-break:break-all}
+    .doc-action small{display:block;font-size:12.5px;color:#8d99a9;margin-top:2px;overflow-wrap:anywhere}
     .doc-action em{margin-left:auto;font-style:normal;font-size:22px;color:#a3b0c0}
     .ico-wa{background:#e3f8eb!important}
     .ico-wa svg{width:19px;height:19px;fill:#25d366}
