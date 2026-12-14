@@ -19223,13 +19223,17 @@ export class AppComponent {
     // Datos generales (los mismos recuadros del formato en papel)
     let y = this.encabezadoCalidad(doc, logo, tipo, ACENTO) + 5;
     const cajas: [string, string, number][] = trans
-      ? [['FOLIO', d.folio || 'POR ASIGNAR', 36], ['FECHA DE SOLICITUD', d.fecha, 40], ['SEDE ORIGEN', x.sedeOrigen || d.sede || '—', 47], ['SEDE DESTINO', x.sedeDestino || d.sede || '—', 47]]
+      ? [['FOLIO', d.folio || 'POR ASIGNAR', 30], ['FECHA DE SOLICITUD', d.fecha, 52], ['SEDE ORIGEN', x.sedeOrigen || d.sede || '—', 44], ['SEDE DESTINO', x.sedeDestino || d.sede || '—', 44]]
       : [['SEDE', d.sede || '—', 70], ['FOLIO', d.folio || 'POR ASIGNAR', 46], ['FECHA DE SOLICITUD', d.fecha, 56]];
     let cx = X;
     cajas.forEach(([l, v, w]) => {
       doc.setFillColor(...CLARO); doc.roundedRect(cx, y, w, 14, 2, 2, 'F');
       doc.setFont('helvetica', 'bold'); doc.setFontSize(6.6); doc.setTextColor(...GRIS); doc.text(l, cx + 3.5, y + 5);
-      doc.setFontSize(10.5); doc.setTextColor(...NAVY); doc.text(ajustar(may(v), w - 7), cx + 3.5, y + 10.8);
+      // Si el texto no cabe (fechas largas de formatos anteriores), se reduce la letra antes de recortarlo
+      let tam = 10.5;
+      doc.setFontSize(tam);
+      while (tam > 7.5 && doc.getTextWidth(may(v)) > w - 7) doc.setFontSize(tam -= 0.5);
+      doc.setTextColor(...NAVY); doc.text(ajustar(may(v), w - 7), cx + 3.5, y + 10.8);
       cx += w + 2;
     });
     y += 14 + 9;
