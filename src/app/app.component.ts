@@ -6580,8 +6580,8 @@ export class RequisicionesComponent {
                 <span class="people-count">{{ documentosFiltrados.length | number }} {{ documentosFiltrados.length === 1 ? 'documento' : 'documentos' }}</span>
               </div>
               <div class="doc-list">
-                <button class="doc-row" *ngFor="let d of documentosFiltrados" [class.anulado]="d.estado==='ANULADO'"
-                        [disabled]="abriendoDocumento" (click)="abrirDocumentoGuardado(d.idDocumento)">
+                <div class="doc-row" role="button" tabindex="0" *ngFor="let d of documentosFiltrados" [class.anulado]="d.estado==='ANULADO'"
+                     (click)="abrirDocumentoGuardado(d.idDocumento)" (keyup.enter)="abrirDocumentoGuardado(d.idDocumento)">
                   <span class="doc-row-ico" [class.baja]="d.tipo==='BAJA'" [class.acta]="d.tipo && d.tipo.startsWith('ACTA')" [class.resg]="d.tipo==='RESGUARDO'">
                     <svg *ngIf="d.tipo!=='RESGUARDO'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
                     <svg *ngIf="d.tipo==='RESGUARDO'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>
@@ -6612,7 +6612,11 @@ export class RequisicionesComponent {
                     <span class="mini-ring" *ngIf="abriendoDocumento===d.idDocumento"></span>
                     <ng-container *ngIf="abriendoDocumento!==d.idDocumento">Ver →</ng-container>
                   </span>
-                </button>
+                  <button class="doc-row-del" *ngIf="isAdmin && docEliminable(d)" title="Eliminar documento"
+                          [disabled]="eliminandoDocumento===d.idDocumento" (click)="$event.stopPropagation(); eliminarDocumento(d)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>
+                  </button>
+                </div>
                 <div class="inv-empty" *ngIf="!documentosFiltrados.length && !docsCargando">
                   {{ docsBusqueda ? 'Ningún documento coincide con la búsqueda.' : docsVista==='REQUISICION' ? 'Aún no hay requisiciones autorizadas. Aparecen aquí en cuanto la administración autoriza una.' : docsVista==='RESGUARDO' ? 'Aún no hay resguardos. Se arman solos durante el levantamiento de inventario con los bienes revisados de cada persona.' : (docsVista==='ACTAS' ? 'Aún no hay actas. Se generan al iniciar y al cerrar un inventario anual.' : 'Aún no hay formatos de ' + (docsVista==='ALTA' ? 'alta' : 'baja') + '. Se generan solos cuando se autoriza un movimiento.') }}
                 </div>
@@ -8682,6 +8686,10 @@ export class RequisicionesComponent {
     .doc-row-main small{font-size:13px;color:#7d8a9b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .doc-row-date{text-align:right;font-size:14px;font-weight:700;color:#41546b;flex-shrink:0}
     .doc-row-date small{display:block;font-size:12px;font-weight:500;color:#8d99a9}
+    .doc-row-del{width:36px;height:36px;border-radius:10px;border:1px solid #f1d3d6;background:#fff;color:#c2414b;display:grid;place-items:center;cursor:pointer;flex-shrink:0;padding:0}
+    .doc-row-del:hover:not(:disabled){background:#fdeced;border-color:#c2414b}
+    .doc-row-del:disabled{opacity:.5;cursor:wait}
+    .doc-row-del svg{width:18px;height:18px}
     .doc-row-go{font-size:14px;font-weight:700;color:#2d5d93;flex-shrink:0;min-width:44px;text-align:right}
     .doc-anulado{display:inline-block;font-size:11px;font-weight:800;letter-spacing:1px;color:#fff;background:#c2414b;border-radius:6px;padding:3px 8px;vertical-align:middle}
     @media(max-width:700px){.doc-row{flex-wrap:wrap}.doc-row-date{text-align:left}.doc-row-go{display:none}}
@@ -18151,6 +18159,36 @@ export class AppComponent {
     this.http.get<any[]>(this.api + '/documentos').subscribe({
       next: rows => { this.documentosLista = rows || []; this.docsCargando = false; },
       error: e => { this.docsCargando = false; this.docsError = this.mensajeError(e, 'No fue posible consultar los documentos.'); }
+    });
+  }
+
+  // Alta, baja, actas de inventario y transferencias se pueden eliminar (solo administrador)
+  eliminandoDocumento: any = null;
+
+  docEliminable(d: any): boolean {
+    return ['ALTA', 'BAJA', 'TRANSFERENCIA'].includes(d.tipo) || String(d.tipo).startsWith('ACTA');
+  }
+
+  eliminarDocumento(d: any): void {
+    const nombre = d.folio || (d.tipo === 'ALTA' || d.tipo === 'BAJA' ? 'formato sin folio' : 'documento');
+    this.abrirDialogo({
+      tipo: 'peligro',
+      icono: '⚠',
+      titulo: '¿Eliminar ' + nombre + '?',
+      mensaje: 'El documento se eliminará definitivamente y dejará de aparecer en Documentos. Los bienes y sus movimientos no cambian. Esta acción no se puede deshacer.',
+      textoConfirmar: 'Sí, eliminar',
+      accion: terminar => {
+        this.eliminandoDocumento = d.idDocumento;
+        this.http.delete<any>(this.api + '/documentos/' + d.idDocumento).subscribe({
+          next: () => {
+            this.eliminandoDocumento = null;
+            terminar();
+            this.documentosLista = this.documentosLista.filter(x => x.idDocumento !== d.idDocumento);
+            this.notificar('baja', 'Documento eliminado', nombre + ' se eliminó de Documentos.');
+          },
+          error: e => { this.eliminandoDocumento = null; terminar(this.mensajeError(e, 'No se pudo eliminar el documento.')); }
+        });
+      }
     });
   }
 
