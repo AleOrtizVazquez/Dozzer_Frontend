@@ -3486,6 +3486,11 @@ export class RequisicionesComponent {
               <div><label>Autorizó · nombre</label><input [(ngModel)]="fd.personas.autorizo.nombre" maxlength="120"></div>
               <div><label>Autorizó · cargo</label><input [(ngModel)]="fd.personas.autorizo.cargo" maxlength="120" placeholder="Ej. Jefa de departamento fiscal / contable"></div>
             </div>
+            <div class="fd-opciones" *ngIf="fd.autorizoOpciones?.length > 1">
+              <span>Autoriza en esta sede:</span>
+              <button type="button" *ngFor="let o of fd.autorizoOpciones" [class.activa]="fd.personas.autorizo.nombre===o.nombre"
+                      (click)="fd.personas.autorizo.nombre=o.nombre; fd.personas.autorizo.cargo=o.cargo; fd.lugares[1].nombre=o.nombre">{{ o.nombre }}</button>
+            </div>
             <label>Observaciones</label>
             <textarea [(ngModel)]="fd.observaciones" rows="3" maxlength="1500" placeholder="Ej. Estos bienes se recolectaron del campamento de Irapuato…"></textarea>
           </div>
@@ -8686,6 +8691,9 @@ export class RequisicionesComponent {
     .doc-row-main small{font-size:13px;color:#7d8a9b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .doc-row-date{text-align:right;font-size:14px;font-weight:700;color:#41546b;flex-shrink:0}
     .doc-row-date small{display:block;font-size:12px;font-weight:500;color:#8d99a9}
+    .fd-opciones{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:4px 0 12px;font-size:13px;color:#5b6b7f}
+    .fd-opciones button{font-family:inherit;font-size:13px;border:1px solid #c9d6e6;background:#fff;color:#2d5d93;border-radius:999px;padding:6px 12px;cursor:pointer}
+    .fd-opciones button.activa{background:#2d5d93;border-color:#2d5d93;color:#fff}
     .doc-row-del{width:36px;height:36px;border-radius:10px;border:1px solid #f1d3d6;background:#fff;color:#c2414b;display:grid;place-items:center;cursor:pointer;flex-shrink:0;padding:0}
     .doc-row-del:hover:not(:disabled){background:#fdeced;border-color:#c2414b}
     .doc-row-del:disabled{opacity:.5;cursor:wait}
@@ -16083,6 +16091,8 @@ export class AppComponent {
         solicito: { nombre: d.solicito || '', cargo: d.solicitoCargo || '' },
         autorizo: { nombre: d.autorizo || '', cargo: d.autorizoCargo || '' }
       },
+      // Sedes con dos personas que autorizan (se apoyan): se elige la que firma
+      autorizoOpciones: d.autorizoOpciones || [],
       observaciones: d.observaciones || '',
       original: JSON.stringify([d.solicito || '', d.solicitoCargo || '', d.autorizo || '', d.autorizoCargo || '', d.observaciones || '']),
       papel: {}, img: {}, guardando: false, error: ''
