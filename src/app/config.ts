@@ -20,3 +20,7 @@ export const API_URL = ES_LOCAL
 // (ej. https://dozzer.pages.dev), nunca desde la computadora de pruebas.
 // Si se deja vacía (''), el QR lleva los datos como texto simple, sin página.
 export const QR_FICHA_URL = `${window.location.origin}/etiqueta.html`;
+
+// Módulos que al darles clic muestran "Próximamente". Su código y sus datos siguen intactos:
+// para volver a activarlos, quítalos de esta lista. Valores: 'calibracion', 'requisiciones'.
+export const PROXIMAMENTE: string[] = ['calibracion', 'requisiciones'];

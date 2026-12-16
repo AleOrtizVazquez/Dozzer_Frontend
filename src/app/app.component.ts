@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import * as XLSX from 'xlsx';
 import * as QRCode from 'qrcode';
-import { API_URL, QR_FICHA_URL } from './config';
+import { API_URL, PROXIMAMENTE, QR_FICHA_URL } from './config';
 import { tokenVencido } from './auth.interceptor';
 import { ESTADOS_FLUJO, FLUJO_TERMINADO, FLUJO_VALIDADO, RequisicionPanelComponent, RequisicionPasosComponent } from './requisicion-flujo.component';
 import { jsPDF } from 'jspdf';
@@ -2715,7 +2715,7 @@ export class ReportesComponent {
   imports: [CommonModule, FormsModule, IcoComponent, FirmaComponent, RequisicionPasosComponent],
   template: `
           <!-- REQUISICIONES DE COMPRA -->
-          <section *ngIf="app.section==='requisiciones'" class="rq">
+          <section *ngIf="app.section==='requisiciones' && !app.prox('requisiciones')" class="rq">
             <div class="cal-head">
               <div>
                 <h1>Requisiciones</h1>
@@ -3124,10 +3124,45 @@ export class RequisicionesComponent {
   @Input() app: any;
 }
 
+// Pantalla "Próximamente" para los módulos de config.ts (PROXIMAMENTE). Solo tapa la pantalla: no borra nada.
+@Component({
+  selector: 'dz-proximamente',
+  standalone: true,
+  imports: [CommonModule, IcoComponent],
+  template: `
+    <section class="prox" *ngIf="info as m">
+      <div class="prox-card">
+        <span class="prox-ico"><ico [n]="m.ico"></ico></span>
+        <span class="prox-chip">Próximamente</span>
+        <h1>{{ m.titulo }}</h1>
+        <p>{{ m.texto }}</p>
+      </div>
+    </section>`,
+  styles: [`
+    .prox{display:grid;place-items:center;min-height:calc(100vh - 140px);padding:24px}
+    .prox-card{max-width:480px;width:100%;background:#fff;border:1px solid #e6ebf1;border-radius:20px;padding:40px 32px;box-shadow:0 10px 30px rgba(22,50,79,.08);text-align:center}
+    .prox-ico{width:72px;height:72px;border-radius:50%;display:inline-grid;place-items:center;background:#fff4e0;color:#e8913a;margin-bottom:14px}
+    .prox-ico ::ng-deep svg{width:36px;height:36px}
+    .prox-chip{display:block;width:max-content;margin:0 auto 10px;background:#16324f;color:#fff;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:5px 12px;border-radius:999px}
+    h1{margin:0 0 8px;font-size:24px;color:#16324f}
+    p{margin:0;color:#5b6775;font-size:15px;line-height:1.5}
+  `]
+})
+export class ProximamenteComponent {
+  @Input() modulo = '';
+  private static INFO: Record<string, any> = {
+    calibracion: { ico: 'gauge', titulo: 'Calibración y mantenimiento',
+      texto: 'Muy pronto DOZZER te avisará cuándo le toca calibración o mantenimiento a cada equipo.' },
+    requisiciones: { ico: 'lista', titulo: 'Requisiciones',
+      texto: 'Muy pronto podrás pedir equipo, mobiliario o material desde DOZZER y seguir su autorización en línea.' }
+  };
+  get info() { return ProximamenteComponent.INFO[this.modulo]; }
+}
+
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, IcoComponent, ElegirComponent, FirmaComponent, VehiculosComponent, ReportesComponent, RequisicionesComponent, RequisicionPanelComponent],
+  imports: [CommonModule, FormsModule, IcoComponent, ElegirComponent, FirmaComponent, VehiculosComponent, ReportesComponent, RequisicionesComponent, RequisicionPanelComponent, ProximamenteComponent],
   template: `
   <div class="app-shell">
 
@@ -6047,7 +6082,7 @@ export class RequisicionesComponent {
           </section>
 
           <!-- CALIBRACIÓN Y MANTENIMIENTO -->
-          <section *ngIf="section==='calibracion'" class="cal">
+          <section *ngIf="section==='calibracion' && !prox('calibracion')" class="cal">
             <div class="cal-head">
               <div>
                 <h1>Calibración y mantenimiento</h1>
@@ -6503,6 +6538,7 @@ export class RequisicionesComponent {
 
           <!-- REQUISICIONES: componente aparte -->
           <dz-requisiciones [app]="appRef"></dz-requisiciones>
+          <dz-proximamente *ngIf="logged && prox(section)" [modulo]="section"></dz-proximamente>
 
           <!-- REPORTE POR CATEGORÍA: componente aparte -->
           <dz-reportes [app]="appRef"></dz-reportes>
@@ -9230,6 +9266,8 @@ export class AppComponent {
   roles: string[] = JSON.parse(localStorage.getItem('dozzer_roles') || '[]');
   permissions: string[] = JSON.parse(localStorage.getItem('dozzer_permissions') || '[]');
   isAdmin = this.roles.includes('ADMIN');
+  // Módulos que al entrar muestran "Próximamente" (config.ts). Su código y datos siguen intactos.
+  prox(m: string) { return PROXIMAMENTE.includes(m); }
   canAuthorize = this.permissions.includes('SOLICITUDES_AUTORIZAR');
   nombreUsuario = localStorage.getItem('dozzer_nombre') || '';
 
