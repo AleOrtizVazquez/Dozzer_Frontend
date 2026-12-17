@@ -3186,9 +3186,9 @@ export class ProximamenteComponent {
             <option *ngFor="let s of sedes" [ngValue]="s.idSede">{{ s.sede | titlecase }}</option>
           </select>
         </label>
-        <label><span>Persona</span>
+        <label><span>Personal responsable</span>
           <select [ngModel]="null" (ngModelChange)="$event && abrir($event)">
-            <option [ngValue]="null">Elige una persona…</option>
+            <option [ngValue]="null">Elige al personal responsable…</option>
             <option *ngFor="let p of personasSede" [ngValue]="p">{{ p.nombre }}</option>
           </select>
         </label>
@@ -3219,7 +3219,7 @@ export class ProximamenteComponent {
 
     <!-- RESGUARDO DE UNA PERSONA -->
     <ng-container *ngIf="sel">
-      <button class="rg-link rg-volver" (click)="sel=null">← Todas las personas</button>
+      <button class="rg-link rg-volver" (click)="sel=null">← Todo el personal responsable</button>
       <div class="rg-vacio" *ngIf="sel.cargando">Preparando su resguardo…</div>
       <div class="rg-vacio" *ngIf="sel.error">{{ sel.error }}</div>
 
@@ -4397,13 +4397,13 @@ export class ResguardosComponent implements OnChanges {
                     </div>
                   </div>
                   <div class="bx-pop">
-                    <button class="bx-pill" [class.on]="personaEfectiva" (click)="menuInv = menuInv==='persona' ? '' : 'persona'; buscaPersonaInv=''" aria-label="Persona">
-                      <ico n="user"></ico><span>{{ personaEfectiva ? (nombrePersonaEfectiva | titlecase) : '' }}<ng-container *ngIf="!personaEfectiva"><i class="bx-largo">Cualquier persona</i><i class="bx-corto">Persona</i></ng-container></span><ico class="bx-chev" n="chev"></ico>
+                    <button class="bx-pill" [class.on]="personaEfectiva" (click)="menuInv = menuInv==='persona' ? '' : 'persona'; buscaPersonaInv=''" aria-label="Personal responsable">
+                      <ico n="user"></ico><span>{{ personaEfectiva ? (nombrePersonaEfectiva | titlecase) : '' }}<ng-container *ngIf="!personaEfectiva"><i class="bx-largo">Personal responsable</i><i class="bx-corto">Responsable</i></ng-container></span><ico class="bx-chev" n="chev"></ico>
                     </button>
                     <div class="bx-menu bx-menu-per" *ngIf="menuInv==='persona'">
-                      <input class="bx-menu-buscar" [(ngModel)]="buscaPersonaInv" placeholder="Buscar persona…" aria-label="Buscar persona" autocomplete="off">
+                      <input class="bx-menu-buscar" [(ngModel)]="buscaPersonaInv" placeholder="Buscar personal responsable…" aria-label="Buscar personal responsable" autocomplete="off">
                       <div class="bx-menu-lista">
-                        <button [class.on]="!personaEfectiva" (click)="setPersonaInv(null)"><i class="pt-av">·</i><span>Cualquier persona</span></button>
+                        <button [class.on]="!personaEfectiva" (click)="setPersonaInv(null)"><i class="pt-av">·</i><span>Todo el personal responsable</span></button>
                         <button *ngFor="let p of personasMenu" [class.on]="personaEfectiva===p.id" (click)="setPersonaInv(p.id)"><i class="pt-av">{{ inicialesDe(p.nombre) }}</i><span>{{ p.nombre | titlecase }}</span><small>{{ p.total | number }}</small></button>
                         <p class="bx-menu-vacio" *ngIf="!personasMenu.length">Nadie coincide.</p>
                       </div>
@@ -10448,7 +10448,7 @@ export class AppComponent {
     if (this.filtroEstadoFisico) lista.push({ clave: 'fisico', etiqueta: 'Estado físico', valor: this.textoCampo(this.filtroEstadoFisico) });
     if (this.filtroPersona) {
       const p = this.resumenPersonas.find(x => x.id === this.filtroPersona);
-      lista.push({ clave: 'persona', etiqueta: 'Persona', valor: p?.nombre || '#' + this.filtroPersona });
+      lista.push({ clave: 'persona', etiqueta: 'Personal responsable', valor: p?.nombre || '#' + this.filtroPersona });
     }
     if (this.filtroAsignacion) lista.push({ clave: 'asignacion', etiqueta: 'Asignación', valor: this.filtroAsignacion === 'ASIGNADO' ? 'Asignados' : 'Sin asignar' });
     if (this.filtroTipos.length) lista.push({ clave: 'tipo', etiqueta: 'Tipo', valor: this.filtroTipos.map(t => this.nombresTipo.get(t) || t).join(', ') });
@@ -12010,7 +12010,7 @@ export class AppComponent {
   }
 
   get nombrePersonaEfectiva(): string {
-    return this.resumenPersonas.find(x => x.id === this.personaEfectiva)?.nombre || 'Persona';
+    return this.resumenPersonas.find(x => x.id === this.personaEfectiva)?.nombre || 'Personal responsable';
   }
 
   get personasMenu(): any[] {
