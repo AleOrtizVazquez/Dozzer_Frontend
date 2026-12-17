@@ -3533,12 +3533,12 @@ export class ResguardosComponent implements OnChanges {
 
       <nav class="side-nav">
         <!-- BIENES -->
-        <button class="nav-grupo" [class.abierto]="grupoMenu==='bienes'" [class.actual]="grupoDeSeccion(section)==='bienes'" (click)="alternarGrupoMenu('bienes')">
+        <button class="nav-grupo" *ngIf="!soloVehiculos" [class.abierto]="grupoMenu==='bienes'" [class.actual]="grupoDeSeccion(section)==='bienes'" (click)="alternarGrupoMenu('bienes')">
           <span class="nav-icon"><ico n="box"></ico></span><span>Bienes</span>
           <span class="nav-badge" *ngIf="grupoMenu!=='bienes' && avisosBienes > 0">{{ avisosBienes }}</span>
           <ico class="nav-flecha" n="chev"></ico>
         </button>
-        <div class="nav-sub" *ngIf="grupoMenu==='bienes'">
+        <div class="nav-sub" *ngIf="grupoMenu==='bienes' && !soloVehiculos">
           <button class="nav-item" [class.active]="section==='bienes'" (click)="irA('bienes')">
             <span class="nav-icon"><ico n="grid"></ico></span><span>Inventario de bienes</span>
           </button>
@@ -9618,6 +9618,8 @@ export class AppComponent {
   isAdmin = this.roles.includes('ADMIN');
   // Módulos que al entrar muestran "Próximamente" (config.ts). Su código y datos siguen intactos.
   prox(m: string) { return PROXIMAMENTE.includes(m); }
+  // Rol SOLO_VEHICULOS (y no administrador): solo ve Vehículos; Bienes no aparece
+  get soloVehiculos(): boolean { return this.roles.includes('SOLO_VEHICULOS') && !this.isAdmin; }
   canAuthorize = this.permissions.includes('SOLICITUDES_AUTORIZAR');
   nombreUsuario = localStorage.getItem('dozzer_nombre') || '';
 
@@ -10633,6 +10635,7 @@ export class AppComponent {
   }
 
   irA(s: string): void {
+    if (this.soloVehiculos && s !== 'vehiculos') { this.irVeh('mio'); return; }
     this.menuCollapsed = true;
     if (s !== 'inicio' && this.grupoDeSeccion(s) !== 'catalogos') this.grupoMenu = this.grupoDeSeccion(s);
     if (s === 'vehiculos') { this.irVeh(this.esAdminFlotaUi ? 'inicio' : 'mio'); return; }
@@ -10747,7 +10750,7 @@ export class AppComponent {
   }
 
   revisarNovedades(): void {
-    if (!this.logged || this.mustChangePassword) return;
+    if (!this.logged || this.mustChangePassword || this.soloVehiculos) return;
     this.http.get<any[]>(this.api + '/requisiciones').subscribe({
       next: rows => {
         const ant = this.vistosRq;
@@ -11057,6 +11060,12 @@ export class AppComponent {
     let etiqueta: string | null = null;
     try { etiqueta = sessionStorage.getItem('dozzer_etiqueta'); sessionStorage.removeItem('dozzer_etiqueta'); } catch { /* */ }
     if (etiqueta) setTimeout(() => this.abrirEtiquetaDesdeUrl(etiqueta!), 600);
+    if (this.soloVehiculos) {
+      this.cargarMiFirma();
+      Object.keys(this.catalogs).forEach(k => this.loadCatalog(k));
+      this.irVeh(this.esAdminFlotaUi ? 'inicio' : 'mio');
+      return;
+    }
     this.loadLevantamientos();
     this.loadBienes();
     this.cargarMiFirma();
