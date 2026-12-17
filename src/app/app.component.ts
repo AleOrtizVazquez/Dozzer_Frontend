@@ -31,7 +31,7 @@ interface DialogoConfirmacion {
 
 // Datos para llenar los formatos oficiales FA-04-02-03 (Alta) y FA-04-02-04 (Baja)
 interface FormatoDoc {
-  tipo: 'ALTA' | 'BAJA' | 'ACTA_INICIO' | 'ACTA_CIERRE' | 'RESGUARDO' | 'REQUISICION' | 'TRANSFERENCIA';
+  tipo: 'ALTA' | 'BAJA' | 'ACTA_INICIO' | 'ACTA_CIERRE' | 'RESGUARDO' | 'RESGUARDO_VEHICULAR' | 'REQUISICION' | 'TRANSFERENCIA';
   folio: string;
   sede: string;
   fecha: string;
@@ -3168,11 +3168,12 @@ export class ProximamenteComponent {
   standalone: true,
   imports: [CommonModule, FormsModule, IcoComponent, FirmaComponent],
   template: `
-  <section class="rg" *ngIf="app.section==='resguardos'">
+  <section class="rg" *ngIf="app.section===(veh ? 'resguardosveh' : 'resguardos')">
     <div class="rg-head">
       <div>
-        <h1>Resguardo individual</h1>
-        <p>Los bienes a cargo de cada persona y su formato FA-04-02-02. Si alguien recibe o entrega un bien, su resguardo se actualiza solo y queda pendiente de firma.</p>
+        <h1>{{ veh ? 'Resguardo vehicular' : 'Resguardo individual' }}</h1>
+        <p *ngIf="!veh">Los bienes a cargo de cada persona y su formato FA-04-02-02. Si alguien recibe o entrega un bien, su resguardo se actualiza solo y queda pendiente de firma.</p>
+        <p *ngIf="veh">Los vehículos de los que cada persona es titular. Si alguien recibe o entrega un vehículo, su resguardo se actualiza solo y queda pendiente de firma. Un préstamo no lo cambia.</p>
       </div>
       <button class="rg-btn" [disabled]="cargando" (click)="cargar()">⟳ {{ cargando ? 'Actualizando…' : 'Actualizar' }}</button>
     </div>
@@ -3207,13 +3208,13 @@ export class ProximamenteComponent {
         <button class="rg-fila" *ngFor="let p of filtrados" (click)="abrir(p)">
           <span class="rg-av">{{ iniciales(p.nombre) }}</span>
           <span class="rg-quien"><b>{{ p.nombre }}</b><small>{{ p.numeroEmpleado ? 'No. ' + p.numeroEmpleado + ' · ' : '' }}{{ p.sede | titlecase }}</small></span>
-          <span class="rg-num">{{ p.totalBienes }} <small>{{ p.totalBienes === 1 ? 'bien' : 'bienes' }}</small></span>
+          <span class="rg-num">{{ p.totalBienes }} <small>{{ unidad(p.totalBienes) }}</small></span>
           <span class="rg-chip" [ngClass]="'e-' + p.estado">{{ etiqueta(p.estado) }}</span>
           <ico n="chevright"></ico>
         </button>
       </div>
       <div class="rg-vacio" *ngIf="!cargando && !error && !filtrados.length">
-        {{ lista.length ? 'Nadie coincide con esos filtros.' : 'Todavía no hay bienes asignados a personas.' }}
+        {{ lista.length ? 'Nadie coincide con esos filtros.' : veh ? 'Todavía no hay vehículos con titular.' : 'Todavía no hay bienes asignados a personas.' }}
       </div>
     </ng-container>
 
@@ -3236,13 +3237,13 @@ export class ProximamenteComponent {
             <div><small>Número de empleado</small><b>{{ D.datos.persona?.numeroEmpleado || '—' }}</b></div>
             <div><small>Área</small><b>{{ D.datos.persona?.area || '—' }}</b></div>
             <div><small>Cargo o puesto</small><b>{{ D.datos.persona?.puesto || '—' }}</b></div>
-            <div><small>Bienes</small><b>{{ D.datos.totalBienes }}</b></div>
+            <div><small>{{ veh ? 'Vehículos' : 'Bienes' }}</small><b>{{ D.datos.totalBienes }}</b></div>
           </div>
 
           <div class="rg-aviso" *ngIf="!D.datos.firma">
             <ico n="info"></ico>
             <div>
-              <b>{{ D.datos.requiereNuevaFirma ? 'Sus bienes cambiaron: hay que volver a firmar' : 'Falta que firme su resguardo' }}</b>
+              <b>{{ D.datos.requiereNuevaFirma ? (veh ? 'Sus vehículos cambiaron' : 'Sus bienes cambiaron') + ': hay que volver a firmar' : 'Falta que firme su resguardo' }}</b>
               <small *ngIf="D.datos.agregados?.length">Recibió: {{ D.datos.agregados.join(', ') }}</small>
               <small *ngIf="D.datos.retirados?.length">Entregó: {{ D.datos.retirados.join(', ') }}</small>
               <small *ngIf="!D.datos.agregados?.length && !D.datos.retirados?.length">Descarga el PDF para firmarlo en papel, o fírmalo aquí en pantalla.</small>
@@ -3257,11 +3258,23 @@ export class ProximamenteComponent {
             <button class="rg-pri" [disabled]="pdfGenerando" (click)="descargarPdf(D)"><ico n="download"></ico>{{ pdfGenerando ? 'Generando…' : 'Descargar PDF' }}</button>
             <button class="rg-sec" *ngIf="!D.datos.firma" (click)="firma={ a: null, b: null, error: '' }"><ico n="edit"></ico>Firmar en pantalla</button>
             <button class="rg-sec" *ngIf="!D.datos.firma" [disabled]="firmando" (click)="firmadoEnPapel(D)"><ico n="check"></ico>Ya lo firmó en papel</button>
-            <button class="rg-sec" (click)="app.abrirDocumentoGuardado(D.idDocumento)"><ico n="file"></ico>Ver en Documentos</button>
+            <button class="rg-sec" *ngIf="!app.soloVehiculos" (click)="app.abrirDocumentoGuardado(D.idDocumento)"><ico n="file"></ico>Ver en Documentos</button>
           </div>
         </div>
 
-        <div class="rg-tabla-caja">
+        <div class="rg-tabla-caja" *ngIf="veh">
+          <table class="rg-tabla">
+            <thead><tr><th>#</th><th>Vehículo</th><th>Año</th><th>Color</th><th>Placas</th><th>No. de serie</th><th>Tarjeta de circulación</th><th>No. económico</th><th>Póliza</th><th>Aseguradora</th><th>Vigencia</th><th>Km</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let f of D.datos.filas; let i = index" [class.nuevo]="D.datos.agregados?.includes(f.placas)">
+                <td>{{ i + 1 }}</td><td>{{ f.vehiculo || '—' }}</td><td>{{ f.anio || '—' }}</td><td>{{ f.color || '—' }}</td><td><b>{{ f.placas }}</b></td>
+                <td>{{ f.numeroSerie || '—' }}</td><td>{{ f.tarjeta || '—' }}</td><td>{{ f.numeroEconomico || '—' }}</td><td>{{ f.poliza || '—' }}</td>
+                <td>{{ f.aseguradora || '—' }}</td><td>{{ f.vigencia || '—' }}</td><td>{{ f.km != null ? (f.km | number) : '—' }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="rg-tabla-caja" *ngIf="!veh">
           <table class="rg-tabla">
             <thead><tr><th>#</th><th>Nombre</th><th>Categoría</th><th>Clave</th><th>Modelo / Serie</th><th>Área</th><th>Piezas</th><th>Estado del bien</th></tr></thead>
             <tbody>
@@ -3279,13 +3292,15 @@ export class ProximamenteComponent {
     <div class="rg-modal-fondo" *ngIf="firma" (click)="firma=null">
       <div class="rg-modal" role="dialog" aria-label="Firmar resguardo" (click)="$event.stopPropagation()">
         <div class="rg-modal-cab"><b>Firmar resguardo</b><button (click)="firma=null" title="Cerrar">×</button></div>
-        <p>{{ sel?.doc?.datos?.persona?.nombre }} firma que tiene a su cargo los {{ sel?.doc?.datos?.totalBienes }} bienes de su resguardo.</p>
+        <p>{{ sel?.doc?.datos?.persona?.nombre }} firma que tiene a su cargo {{ veh ? (sel?.doc?.datos?.totalBienes === 1 ? 'el vehículo' : 'los ' + sel?.doc?.datos?.totalBienes + ' vehículos') : 'los ' + sel?.doc?.datos?.totalBienes + ' bienes' }} de su resguardo.</p>
         <dz-firma [nombre]="sel?.doc?.datos?.persona?.nombre" rol="Resguardante" [permitirPapel]="false" [(valor)]="firma.a"
                   [idPersona]="sel?.idPersona" [guardada]="app.firmaDePersona(sel?.idPersona)" (guardarPersona)="app.guardarFirmaPersona($event)"></dz-firma>
-        <dz-firma [nombre]="app.nombreUsuario || app.email" rol="Responsable" [propia]="true" [miFirma]="app.miFirma" [permitirPapel]="false"
+        <dz-firma *ngIf="veh" [nombre]="sel?.doc?.datos?.recursosNombre" [rol]="sel?.doc?.datos?.recursosCargo" [permitirPapel]="false" [(valor)]="firma.c"
+                  [idPersona]="sel?.doc?.datos?.idPersonaRecursos" [guardada]="app.firmaDePersona(sel?.doc?.datos?.idPersonaRecursos)" (guardarPersona)="app.guardarFirmaPersona($event)"></dz-firma>
+        <dz-firma [nombre]="app.nombreUsuario || app.email" [rol]="veh ? 'Registra' : 'Responsable'" [propia]="true" [miFirma]="app.miFirma" [permitirPapel]="false"
                   [(valor)]="firma.b" (guardarMia)="app.guardarMiFirma($event)"></dz-firma>
         <div class="rg-error" *ngIf="firma.error">{{ firma.error }}</div>
-        <button class="rg-pri ancho" [disabled]="firmando || !firma.a || !firma.b" (click)="enviarFirma({ firmaResguardante: firma.a, firmaResponsable: firma.b })">{{ firmando ? 'Guardando…' : 'Guardar firmas' }}</button>
+        <button class="rg-pri ancho" [disabled]="firmando || !firma.a || !firma.b || (veh && !firma.c)" (click)="enviarFirma({ firmaResguardante: firma.a, firmaResponsable: firma.b, firmaRecursos: firma.c })">{{ firmando ? 'Guardando…' : 'Guardar firmas' }}</button>
       </div>
     </div>
   </section>`,
@@ -3365,6 +3380,11 @@ export class ProximamenteComponent {
 export class ResguardosComponent implements OnChanges {
   @Input() app: any;
   @Input() activo = false;
+  // 'bienes' (Resguardo individual) o 'vehiculos' (Resguardo vehicular): misma pantalla, otros datos
+  @Input() modo: 'bienes' | 'vehiculos' = 'bienes';
+  get veh(): boolean { return this.modo === 'vehiculos'; }
+  private get base(): string { return this.app.api + (this.veh ? '/resguardos-vehiculares' : '/resguardos'); }
+  unidad(n: number): string { return this.veh ? (n === 1 ? 'vehículo' : 'vehículos') : (n === 1 ? 'bien' : 'bienes'); }
 
   readonly FILTROS = [
     { k: 'todos', t: 'Todos' }, { k: 'pendientes', t: 'Pendientes de firma' }, { k: 'firmados', t: 'Firmados' }, { k: 'sin', t: 'Sin generar' }
@@ -3387,7 +3407,7 @@ export class ResguardosComponent implements OnChanges {
   cargar(): void {
     this.cargando = true;
     this.error = '';
-    this.app.http.get(this.app.api + '/resguardos').subscribe({
+    this.app.http.get(this.base).subscribe({
       next: (r: any[]) => { this.lista = r || []; this.cargando = false; },
       error: (e: any) => { this.cargando = false; this.error = this.app.mensajeError(e, 'No se pudieron cargar los resguardos.'); }
     });
@@ -3440,7 +3460,7 @@ export class ResguardosComponent implements OnChanges {
   abrir(p: any): void {
     this.sel = { idPersona: p.idPersona, cargando: true, error: '', doc: null };
     window.scrollTo({ top: 0 });
-    this.app.http.get(this.app.api + '/resguardos/persona/' + p.idPersona).subscribe({
+    this.app.http.get(this.base + '/persona/' + p.idPersona).subscribe({
       next: (r: any) => {
         if (!this.sel || this.sel.idPersona !== p.idPersona) return;
         this.sel.cargando = false;
@@ -3459,11 +3479,11 @@ export class ResguardosComponent implements OnChanges {
   async descargarPdf(D: any): Promise<void> {
     this.pdfGenerando = true;
     try {
-      const blob: Blob = await this.app.crearPdfFormato({ ...D.datos, tipo: 'RESGUARDO', idDocumento: D.idDocumento });
+      const blob: Blob = await this.app.crearPdfFormato({ ...D.datos, tipo: this.veh ? 'RESGUARDO_VEHICULAR' : 'RESGUARDO', idDocumento: D.idDocumento });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = String(D.datos.persona?.nombre || 'Resguardo').toUpperCase() + '_ Resguardo.pdf';
+      a.download = String(D.datos.persona?.nombre || 'Resguardo').toUpperCase() + (this.veh ? '_ Resguardo vehicular.pdf' : '_ Resguardo.pdf');
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -3484,14 +3504,14 @@ export class ResguardosComponent implements OnChanges {
     const sel = this.sel, D = sel?.doc;
     if (!D) return;
     this.firmando = true;
-    this.app.http.post(this.app.api + '/resguardos/' + D.idDocumento + '/firmar', body).subscribe({
+    this.app.http.post(this.base + '/' + D.idDocumento + '/firmar', body).subscribe({
       next: (r: any) => {
         this.firmando = false;
         this.firma = null;
         D.datos = r.datos;
         const fila = this.lista.find(x => x.idPersona === sel.idPersona);
         if (fila) fila.estado = 'FIRMADO';
-        this.app.notificar('exito', 'Resguardo firmado', 'Quedó guardado en Documentos → Resguardos individuales.');
+        this.app.notificar('exito', 'Resguardo firmado', this.veh ? 'Quedó guardado en Documentos → Resguardos vehiculares.' : 'Quedó guardado en Documentos → Resguardos individuales.');
       },
       error: (e: any) => {
         this.firmando = false;
@@ -3593,6 +3613,9 @@ export class ResguardosComponent implements OnChanges {
             </button>
             <button class="nav-item" [style.display]="esAdminFlotaUi ? null : 'none'" [class.active]="section==='vehiculos' && vh==='reporte'" (click)="irVeh('reporte')">
               <span class="nav-icon"><ico n="chart"></ico></span><span>Reporte de la flota</span>
+            </button>
+            <button class="nav-item" [style.display]="esAdminFlotaUi ? null : 'none'" [class.active]="section==='resguardosveh'" (click)="irA('resguardosveh')">
+              <span class="nav-icon"><ico n="idcard"></ico></span><span>Resguardo vehicular</span>
             </button>
             <button class="nav-item" [class.active]="section==='vehiculos' && vh==='mio'" (click)="irVeh('mio')">
               <span class="nav-icon"><ico n="gauge"></ico></span><span>Mi vehículo</span>
@@ -6892,13 +6915,14 @@ export class ResguardosComponent implements OnChanges {
 
           <!-- RESGUARDO INDIVIDUAL: componente aparte -->
           <dz-resguardos [app]="appRef" [activo]="section==='resguardos'"></dz-resguardos>
+          <dz-resguardos [app]="appRef" modo="vehiculos" [activo]="section==='resguardosveh'"></dz-resguardos>
 
           <!-- DOCUMENTOS -->
           <section *ngIf="section==='documentos'">
             <div class="inv-head">
               <div>
                 <button class="inv-back" *ngIf="docsVista!=='menu'" (click)="docsVista='menu'; docsBusqueda=''">← Documentos</button>
-                <h1>{{ docsVista==='menu' ? 'Documentos' : (docsVista==='ALTA' ? 'Formatos de alta' : docsVista==='BAJA' ? 'Formatos de baja' : docsVista==='RESGUARDO' ? 'Resguardos individuales' : docsVista==='TRANSFERENCIA' ? 'Transferencias' : docsVista==='REQUISICION' ? 'Requisiciones autorizadas' : 'Actas de inventario') }}</h1>
+                <h1>{{ docsVista==='menu' ? 'Documentos' : (docsVista==='ALTA' ? 'Formatos de alta' : docsVista==='BAJA' ? 'Formatos de baja' : docsVista==='RESGUARDO' ? 'Resguardos individuales' : docsVista==='RESGUARDO_VEHICULAR' ? 'Resguardos vehiculares' : docsVista==='TRANSFERENCIA' ? 'Transferencias' : docsVista==='REQUISICION' ? 'Requisiciones autorizadas' : 'Actas de inventario') }}</h1>
                 <p class="inv-resumen">
                   {{ isAdmin || canAuthorize ? 'Formatos autorizados de tu sede.' : 'Tus formatos autorizados.' }}
                   Se generan solos al autorizar y se abren aquí mismo.
@@ -6958,6 +6982,12 @@ export class ResguardosComponent implements OnChanges {
                 <span class="tile-num">{{ docsCargando && !documentosLista.length ? '…' : conteoDocs('RESGUARDO') }}<em>resguardos</em></span>
                 <span class="tile-go">Ver resguardos →</span>
               </button>
+              <button class="inv-tile t-resguardo" (click)="docsVista='RESGUARDO_VEHICULAR'">
+                <span class="tile-ico"><ico n="car"></ico></span>
+                <span class="tile-text"><strong>Resguardo vehicular</strong><small>Vehículos de cada titular</small></span>
+                <span class="tile-num">{{ docsCargando && !documentosLista.length ? '…' : conteoDocs('RESGUARDO_VEHICULAR') }}<em>resguardos</em></span>
+                <span class="tile-go">Ver resguardos →</span>
+              </button>
             </div>
 
             <!-- Lista de documentos -->
@@ -6973,9 +7003,9 @@ export class ResguardosComponent implements OnChanges {
               <div class="doc-list">
                 <div class="doc-row" role="button" tabindex="0" *ngFor="let d of documentosFiltrados" [class.anulado]="d.estado==='ANULADO'"
                      (click)="abrirDocumentoGuardado(d.idDocumento)" (keyup.enter)="abrirDocumentoGuardado(d.idDocumento)">
-                  <span class="doc-row-ico" [class.baja]="d.tipo==='BAJA'" [class.acta]="d.tipo && d.tipo.startsWith('ACTA')" [class.resg]="d.tipo==='RESGUARDO'">
-                    <svg *ngIf="d.tipo!=='RESGUARDO'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
-                    <svg *ngIf="d.tipo==='RESGUARDO'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>
+                  <span class="doc-row-ico" [class.baja]="d.tipo==='BAJA'" [class.acta]="d.tipo && d.tipo.startsWith('ACTA')" [class.resg]="d.tipo==='RESGUARDO' || d.tipo==='RESGUARDO_VEHICULAR'">
+                    <svg *ngIf="d.tipo!=='RESGUARDO' && d.tipo!=='RESGUARDO_VEHICULAR'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
+                    <svg *ngIf="d.tipo==='RESGUARDO' || d.tipo==='RESGUARDO_VEHICULAR'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg>
                   </span>
                   <span class="doc-row-main">
                     <span class="doc-row-top">
@@ -6986,11 +7016,11 @@ export class ResguardosComponent implements OnChanges {
                       <span class="doc-firma" *ngIf="(d.tipo==='ALTA' || d.tipo==='BAJA') && d.estado!=='ANULADO' && d.estado!=='BORRADOR'" [class.ok]="d.firmado">{{ d.firmado ? '✓ Firmado' : 'Sin firmar' }}</span>
                       <span class="doc-firma" *ngIf="d.tipo==='REQUISICION'" [class.ok]="rqAprobada(d.estado)">{{ rqAprobada(d.estado) ? '✓ Aprobada' : 'Autorizada · falta aprobar' }}</span>
                     </span>
-                    <ng-container *ngIf="d.tipo==='RESGUARDO'">
+                    <ng-container *ngIf="d.tipo==='RESGUARDO' || d.tipo==='RESGUARDO_VEHICULAR'">
                       <strong>{{ d.persona }}</strong>
-                      <small>{{ d.totalBienes | number }} {{ d.totalBienes === 1 ? 'bien' : 'bienes' }} · {{ d.levantamiento }}</small>
+                      <small>{{ d.descripcion }}</small>
                     </ng-container>
-                    <ng-container *ngIf="d.tipo!=='RESGUARDO'">
+                    <ng-container *ngIf="d.tipo!=='RESGUARDO' && d.tipo!=='RESGUARDO_VEHICULAR'">
                       <strong>{{ d.clave }} · {{ d.descripcion }}</strong>
                       <small>{{ d.sede || 'Sin sede' }} · Solicitó {{ d.solicito || '—' }} · Autorizó {{ d.autorizo || '—' }}</small>
                     </ng-container>
@@ -7009,7 +7039,7 @@ export class ResguardosComponent implements OnChanges {
                   </button>
                 </div>
                 <div class="inv-empty" *ngIf="!documentosFiltrados.length && !docsCargando">
-                  {{ docsBusqueda ? 'Ningún documento coincide con la búsqueda.' : docsVista==='REQUISICION' ? 'Aún no hay requisiciones autorizadas. Aparecen aquí en cuanto la administración autoriza una.' : docsVista==='RESGUARDO' ? 'Aún no hay resguardos. Se arman solos durante el levantamiento de inventario con los bienes revisados de cada persona.' : (docsVista==='ACTAS' ? 'Aún no hay actas. Se generan al iniciar y al cerrar un inventario anual.' : 'Aún no hay formatos de ' + (docsVista==='ALTA' ? 'alta' : 'baja') + '. Se generan solos cuando se autoriza un movimiento.') }}
+                  {{ docsBusqueda ? 'Ningún documento coincide con la búsqueda.' : docsVista==='REQUISICION' ? 'Aún no hay requisiciones autorizadas. Aparecen aquí en cuanto la administración autoriza una.' : docsVista==='RESGUARDO' ? 'Aún no hay resguardos. Se generan en Bienes → Resguardo individual o durante el levantamiento de inventario.' : docsVista==='RESGUARDO_VEHICULAR' ? 'Aún no hay resguardos vehiculares. Se generan en Vehículos → Resguardo vehicular.' : (docsVista==='ACTAS' ? 'Aún no hay actas. Se generan al iniciar y al cerrar un inventario anual.' : 'Aún no hay formatos de ' + (docsVista==='ALTA' ? 'alta' : 'baja') + '. Se generan solos cuando se autoriza un movimiento.') }}
                 </div>
               </div>
             </div>
@@ -9729,7 +9759,7 @@ export class AppComponent {
   private camTimer: any = null;
 
   // Pantalla de Documentos
-  docsVista: 'menu' | 'ALTA' | 'BAJA' | 'ACTAS' | 'RESGUARDO' | 'REQUISICION' | 'TRANSFERENCIA' = 'menu';
+  docsVista: 'menu' | 'ALTA' | 'BAJA' | 'ACTAS' | 'RESGUARDO' | 'RESGUARDO_VEHICULAR' | 'REQUISICION' | 'TRANSFERENCIA' = 'menu';
   documentosLista: any[] = [];
   docsCargando = false;
   docsError = '';
@@ -10619,7 +10649,7 @@ export class AppComponent {
   grupoMenu = 'bienes';
 
   grupoDeSeccion(s: string): string {
-    if (s === 'vehiculos') return 'vehiculos';
+    if (s === 'vehiculos' || s === 'resguardosveh') return 'vehiculos';
     if (s === 'catalogos') return 'catalogos';
     return 'bienes';
   }
@@ -10635,7 +10665,7 @@ export class AppComponent {
   }
 
   irA(s: string): void {
-    if (this.soloVehiculos && s !== 'vehiculos') { this.irVeh('mio'); return; }
+    if (this.soloVehiculos && s !== 'vehiculos' && !(s === 'resguardosveh' && this.esAdminFlotaUi)) { this.irVeh('mio'); return; }
     this.menuCollapsed = true;
     if (s !== 'inicio' && this.grupoDeSeccion(s) !== 'catalogos') this.grupoMenu = this.grupoDeSeccion(s);
     if (s === 'vehiculos') { this.irVeh(this.esAdminFlotaUi ? 'inicio' : 'mio'); return; }
@@ -10950,7 +10980,7 @@ export class AppComponent {
       .concat(this.verInventarioAnual ? ['anual'] : [], this.isAdmin ? ['catalogos'] : [], this.isAdmin || this.canAuthorize ? ['calibracion', 'reportes', 'resguardos'] : []);
     if (permitidas.includes(ui.s)) this.section = ui.s;
     this.vistaInv = 'bienes'; // Bienes siempre abre en tarjetas; la tabla se elige a mano
-    if (this.section === 'documentos' && ['menu', 'ALTA', 'BAJA', 'ACTAS', 'RESGUARDO', 'REQUISICION', 'TRANSFERENCIA'].includes(ui.d)) { this.docsVista = ui.d; this.loadDocumentos(); }
+    if (this.section === 'documentos' && ['menu', 'ALTA', 'BAJA', 'ACTAS', 'RESGUARDO', 'RESGUARDO_VEHICULAR', 'REQUISICION', 'TRANSFERENCIA'].includes(ui.d)) { this.docsVista = ui.d; this.loadDocumentos(); }
     if (this.section === 'requisiciones') this.loadRequisiciones();
     if (this.section === 'reportes') this.rpEntrar();
     if (ui.f && typeof ui.f === 'object' && !ui.f.idBien) {
@@ -18357,6 +18387,7 @@ export class AppComponent {
       case 'ACTA_CIERRE': return 'Acta de cierre';
       case 'BAJA': return 'Formato de Baja';
       case 'RESGUARDO': return 'Resguardo individual';
+      case 'RESGUARDO_VEHICULAR': return 'Resguardo vehicular';
       case 'TRANSFERENCIA': return 'Formato de transferencia';
       case 'REQUISICION': return 'Requisición de compra';
       default: return 'Formato de Alta';
@@ -18364,7 +18395,7 @@ export class AppComponent {
   }
 
   etiquetaTipoDoc(d: any): string {
-    return d?.tipo === 'ACTA_INICIO' ? 'INICIO' : d?.tipo === 'ACTA_CIERRE' ? 'CIERRE' : d?.tipo === 'REQUISICION' ? 'REQUISICIÓN' : d?.tipo;
+    return d?.tipo === 'ACTA_INICIO' ? 'INICIO' : d?.tipo === 'ACTA_CIERRE' ? 'CIERRE' : d?.tipo === 'REQUISICION' ? 'REQUISICIÓN' : d?.tipo === 'RESGUARDO_VEHICULAR' ? 'VEHICULAR' : d?.tipo;
   }
 
   get conteoActas(): number {
@@ -19696,7 +19727,8 @@ export class AppComponent {
     ALTA: { titulo: 'ALTA', clave: 'FA-04-02-03', emision: '01 DE JUNIO DEL 2026', revision: '0' },
     BAJA: { titulo: 'BAJA', clave: 'FA-04-02-04', emision: '01 DE JUNIO DEL 2026', revision: '0' },
     TRANSFERENCIA: { titulo: 'TRANSFERENCIA DE BIENES', clave: 'FA-04-02-05', emision: '01 DE JUNIO DEL 2026', revision: '0' },
-    RESGUARDO: { titulo: 'RESGUARDO DE INVENTARIOS', clave: 'FA-04-02-02', revision: '2' }
+    RESGUARDO: { titulo: 'RESGUARDO DE INVENTARIOS', clave: 'FA-04-02-02', revision: '2' },
+    RESGUARDO_VEHICULAR: { titulo: 'RESGUARDO VEHICULAR', clave: '', revision: '0' }
   };
 
   // Encabezado como en los formatos en papel: logo | razón social y nombre del formato | clave, emisión y revisión.
@@ -19736,6 +19768,7 @@ export class AppComponent {
   private async crearPdfFormato(d: FormatoDoc): Promise<Blob> {
     if (this.esActa(d)) return this.crearPdfActa(d as any);
     if (d.tipo === 'RESGUARDO') return this.crearPdfResguardo(d as any);
+    if (d.tipo === 'RESGUARDO_VEHICULAR') return this.crearPdfResguardoVehicular(d as any);
     if (d.tipo === 'REQUISICION') return this.crearPdfRequisicion(d as any);
     const x: any = d;
     const tipo = d.tipo, trans = tipo === 'TRANSFERENCIA';
@@ -19890,6 +19923,130 @@ export class AppComponent {
     }
     return doc.output('blob');
   }
+
+  // Resguardo vehicular: mismo estilo que el resguardo de bienes. Una tarjeta por vehículo y tres firmas
+  // (resguardante, Jefe de Recursos Materiales y quien lo registra).
+  private async crearPdfResguardoVehicular(d: any): Promise<Blob> {
+    type RGB = [number, number, number];
+    const NAVY: RGB = [23, 38, 61], AZUL: RGB = [36, 76, 120], GRIS: RGB = [110, 120, 135];
+    const CLARO: RGB = [244, 246, 250], LINEA: RGB = [214, 220, 229], ACENTO: RGB = [106, 79, 179];
+    const doc = new jsPDF({ unit: 'mm', format: 'letter', compress: true });
+    const X = 20, W = 176, R = X + W, LIMITE = 252;
+    const per = d.persona || {};
+    const filas: any[] = d.filas || [];
+    const ajustar = (t: any, ancho: number) => this.ajustarTexto(doc, String(t ?? ''), ancho);
+    const seccion = (titulo: string, y: number) => {
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...AZUL);
+      doc.text(titulo, X, y);
+    };
+    const logo = await this.cargarLogo();
+    const encabezado = (completo: boolean) => {
+      this.encabezadoCalidad(doc, logo, 'RESGUARDO_VEHICULAR', ACENTO);
+      if (!completo) {
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
+        doc.text('RESGUARDANTE: ' + String(per.nombre || '').toUpperCase(), X, 40.5);
+      }
+    };
+
+    // Página 1: datos generales y del responsable
+    encabezado(true);
+    const cajas: [string, string][] = [['SEDE', d.sede || '—'], ['FOLIO', d.folio || '—'], ['FECHA DEL RESGUARDO', d.fecha || '—']];
+    const anchosCaja = [62, 46, 64];
+    let x = X;
+    cajas.forEach(([l, v], i) => {
+      doc.setFillColor(...CLARO); doc.roundedRect(x, 40, anchosCaja[i], 15, 2, 2, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...GRIS); doc.text(l, x + 4, 45.5);
+      doc.setFontSize(11); doc.setTextColor(...NAVY); doc.text(ajustar(v, anchosCaja[i] - 8), x + 4, 51.5);
+      x += anchosCaja[i] + 2;
+    });
+    seccion('DATOS DEL RESPONSABLE', 64);
+    const datos: [string, string][] = [
+      ['Número del empleado', per.numeroEmpleado || '—'], ['Nombre del empleado', per.nombre || '—'],
+      ['Área', per.area || '—'], ['Cargo o puesto', per.puesto || '—']
+    ];
+    datos.forEach(([l, v], i) => {
+      const cx = X + (i % 2) * 89, cy = 71 + Math.floor(i / 2) * 12;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(6.8); doc.setTextColor(...GRIS); doc.text(l.toUpperCase(), cx, cy);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...NAVY); doc.text(ajustar(v, 86), cx, cy + 5);
+    });
+
+    // Una tarjeta por vehículo
+    seccion('VEHÍCULOS BAJO RESGUARDO (' + filas.length + ')', 100);
+    let y = 104;
+    const ALTO = 31;
+    filas.forEach((f, n) => {
+      if (y + ALTO > LIMITE) { doc.addPage(); encabezado(false); y = 44; }
+      doc.setFillColor(...CLARO); doc.roundedRect(X, y, W, ALTO, 2, 2, 'F');
+      doc.setFillColor(...NAVY); doc.roundedRect(X, y, W, 8, 2, 2, 'F'); doc.rect(X, y + 4, W, 4, 'F');
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(255, 255, 255);
+      const titulo = (n + 1) + '.  ' + [f.vehiculo, f.anio, f.color].filter((t: any) => t).join(' · ').toUpperCase();
+      doc.text(ajustar(titulo, W - 60), X + 4, y + 5.4);
+      doc.text('PLACAS ' + String(f.placas || '—').toUpperCase(), R - 4, y + 5.4, { align: 'right' });
+      const campos: [string, any][] = [
+        ['No. de serie', f.numeroSerie], ['Tarjeta de circulación', f.tarjeta], ['No. económico', f.numeroEconomico],
+        ['Kilometraje', f.km != null && f.km !== '' ? Number(f.km).toLocaleString('es-MX') + ' km' : ''],
+        ['Póliza de seguro', f.poliza], ['Aseguradora', f.aseguradora], ['Vigencia de la póliza', f.vigencia], ['Sede', f.sede]
+      ];
+      campos.forEach(([l, v], i) => {
+        const cx = X + 4 + (i % 4) * 43, cy = y + 13.5 + Math.floor(i / 4) * 10;
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(6.2); doc.setTextColor(...GRIS); doc.text(l.toUpperCase(), cx, cy);
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...NAVY); doc.text(ajustar(v || '—', 40), cx, cy + 4.2);
+      });
+      y += ALTO + 4;
+    });
+
+    const firma = d.firma || null;
+    if (d.requiereNuevaFirma && !firma) {
+      doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(189, 75, 82);
+      doc.text('Los vehículos cambiaron después de firmarse: este resguardo requiere firmarse de nuevo.', X, y); y += 5;
+    }
+
+    // Tres firmas (si no caben, van en una hoja nueva)
+    if (y + 50 > LIMITE + 8) { doc.addPage(); encabezado(false); y = 44; }
+    y += 2;
+    seccion('FIRMAS', y);
+    const espacioFirma = (fx: number, fy: number, w: number, nombre: string, rol: string, imagen?: string) => {
+      if (imagen) {
+        try { doc.addImage(imagen, 'PNG', fx + 6, fy, w - 12, Math.min(22, (w - 12) * 220 / 600)); } catch { /* firma ilegible */ }
+      } else {
+        doc.setDrawColor(...LINEA); doc.setLineWidth(0.3);
+        (doc as any).setLineDashPattern([1.2, 1.2], 0);
+        doc.roundedRect(fx + 3, fy, w - 6, 22, 2, 2);
+        (doc as any).setLineDashPattern([], 0);
+        doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(170, 178, 190);
+        doc.text('Espacio para firma', fx + w / 2, fy + 12, { align: 'center' });
+      }
+      doc.setDrawColor(...NAVY); doc.setLineWidth(0.35);
+      doc.line(fx + 3, fy + 26, fx + w - 3, fy + 26);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...NAVY);
+      doc.text(ajustar(String(nombre || '').toUpperCase(), w - 4), fx + w / 2, fy + 30.5, { align: 'center' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
+      doc.text(rol, fx + w / 2, fy + 34.5, { align: 'center' });
+    };
+    const wf = 58;
+    espacioFirma(X, y + 5, wf, per.nombre || '', 'Firma del resguardante', firma?.resguardante);
+    espacioFirma(X + wf + 1, y + 5, wf, d.recursosNombre || 'Juan Carlos Zuno Muñiz', String(d.recursosCargo || 'Jefe de Recursos Materiales'), firma?.recursos);
+    espacioFirma(X + 2 * (wf + 1), y + 5, wf, firma?.responsableNombre || '', 'Registra', firma?.responsable);
+    if (firma?.fecha) {
+      doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(...GRIS);
+      doc.text((firma.papel ? 'Firmado en papel · registrado en DOZZER el ' : 'Firmado en DOZZER el ') + firma.fecha, X + W / 2, y + 47, { align: 'center' });
+    }
+
+    const paginas = doc.getNumberOfPages();
+    const ahora = new Date();
+    const sello = ahora.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' +
+      ahora.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
+    for (let i = 1; i <= paginas; i++) {
+      doc.setPage(i);
+      if (d.historico) this.marcaAgua(doc, 'HISTÓRICO', [110, 125, 145], 165);
+      doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, 264, R, 264);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
+      doc.text('Resguardo vehicular · DOZZER Construcción y Asesoría S.A. de C.V.', X, 269);
+      doc.text('Folio ' + (d.folio || '') + ' · Página ' + i + ' de ' + paginas + ' · Generado el ' + sello, R, 269, { align: 'right' });
+    }
+    return doc.output('blob');
+  }
+
 
   // Resguardo individual FA-04-02-02 (mismo estilo que el Alta). Lista los bienes REVISADOS de la persona.
   private async crearPdfResguardo(d: any): Promise<Blob> {
