@@ -3159,10 +3159,354 @@ export class ProximamenteComponent {
   get info() { return ProximamenteComponent.INFO[this.modulo]; }
 }
 
+// =========================
+// RESGUARDO INDIVIDUAL (pestaña de Bienes): bienes de cada persona, su PDF FA-04-02-02 y su firma.
+// El resguardo se actualiza solo en el servidor cuando la persona recibe o entrega un bien.
+// =========================
+@Component({
+  selector: 'dz-resguardos',
+  standalone: true,
+  imports: [CommonModule, FormsModule, IcoComponent, FirmaComponent],
+  template: `
+  <section class="rg" *ngIf="app.section==='resguardos'">
+    <div class="rg-head">
+      <div>
+        <h1>Resguardo individual</h1>
+        <p>Los bienes a cargo de cada persona y su formato FA-04-02-02. Si alguien recibe o entrega un bien, su resguardo se actualiza solo y queda pendiente de firma.</p>
+      </div>
+      <button class="rg-btn" [disabled]="cargando" (click)="cargar()">⟳ {{ cargando ? 'Actualizando…' : 'Actualizar' }}</button>
+    </div>
+
+    <!-- LISTA DE PERSONAS -->
+    <ng-container *ngIf="!sel">
+      <div class="rg-filtros">
+        <label><span>Sede</span>
+          <select [(ngModel)]="idSede">
+            <option [ngValue]="null">Todas las sedes</option>
+            <option *ngFor="let s of sedes" [ngValue]="s.idSede">{{ s.sede | titlecase }}</option>
+          </select>
+        </label>
+        <label><span>Persona</span>
+          <select [ngModel]="null" (ngModelChange)="$event && abrir($event)">
+            <option [ngValue]="null">Elige una persona…</option>
+            <option *ngFor="let p of personasSede" [ngValue]="p">{{ p.nombre }}</option>
+          </select>
+        </label>
+        <label><span>Buscar</span>
+          <input [(ngModel)]="q" placeholder="Nombre o número de empleado">
+        </label>
+      </div>
+      <div class="rg-chips">
+        <button *ngFor="let f of FILTROS" [class.on]="filtro===f.k" (click)="filtro=f.k">{{ f.t }} <small>{{ cuenta(f.k) }}</small></button>
+      </div>
+
+      <div class="rg-vacio" *ngIf="cargando && !lista.length">Cargando resguardos…</div>
+      <div class="rg-vacio" *ngIf="error">{{ error }} <button class="rg-link" (click)="cargar()">Reintentar</button></div>
+
+      <div class="rg-lista" *ngIf="filtrados.length">
+        <button class="rg-fila" *ngFor="let p of filtrados" (click)="abrir(p)">
+          <span class="rg-av">{{ iniciales(p.nombre) }}</span>
+          <span class="rg-quien"><b>{{ p.nombre }}</b><small>{{ p.numeroEmpleado ? 'No. ' + p.numeroEmpleado + ' · ' : '' }}{{ p.sede | titlecase }}</small></span>
+          <span class="rg-num">{{ p.totalBienes }} <small>{{ p.totalBienes === 1 ? 'bien' : 'bienes' }}</small></span>
+          <span class="rg-chip" [ngClass]="'e-' + p.estado">{{ etiqueta(p.estado) }}</span>
+          <ico n="chevright"></ico>
+        </button>
+      </div>
+      <div class="rg-vacio" *ngIf="!cargando && !error && !filtrados.length">
+        {{ lista.length ? 'Nadie coincide con esos filtros.' : 'Todavía no hay bienes asignados a personas.' }}
+      </div>
+    </ng-container>
+
+    <!-- RESGUARDO DE UNA PERSONA -->
+    <ng-container *ngIf="sel">
+      <button class="rg-link rg-volver" (click)="sel=null">← Todas las personas</button>
+      <div class="rg-vacio" *ngIf="sel.cargando">Preparando su resguardo…</div>
+      <div class="rg-vacio" *ngIf="sel.error">{{ sel.error }}</div>
+
+      <ng-container *ngIf="sel.doc as D">
+        <div class="rg-card">
+          <div class="rg-card-top">
+            <div>
+              <h2>{{ D.datos.persona?.nombre }}</h2>
+              <p>Folio {{ D.datos.folio }} · {{ D.datos.sede | titlecase }} · {{ D.datos.fecha }}</p>
+            </div>
+            <span class="rg-chip grande" [ngClass]="'e-' + (D.datos.firma ? 'FIRMADO' : 'PENDIENTE')">{{ D.datos.firma ? (D.datos.firma.papel ? 'Firmado en papel' : 'Firmado') : 'Pendiente de firma' }}</span>
+          </div>
+          <div class="rg-datos">
+            <div><small>Número de empleado</small><b>{{ D.datos.persona?.numeroEmpleado || '—' }}</b></div>
+            <div><small>Área</small><b>{{ D.datos.persona?.area || '—' }}</b></div>
+            <div><small>Cargo o puesto</small><b>{{ D.datos.persona?.puesto || '—' }}</b></div>
+            <div><small>Bienes</small><b>{{ D.datos.totalBienes }}</b></div>
+          </div>
+
+          <div class="rg-aviso" *ngIf="!D.datos.firma">
+            <ico n="info"></ico>
+            <div>
+              <b>{{ D.datos.requiereNuevaFirma ? 'Sus bienes cambiaron: hay que volver a firmar' : 'Falta que firme su resguardo' }}</b>
+              <small *ngIf="D.datos.agregados?.length">Recibió: {{ D.datos.agregados.join(', ') }}</small>
+              <small *ngIf="D.datos.retirados?.length">Entregó: {{ D.datos.retirados.join(', ') }}</small>
+              <small *ngIf="!D.datos.agregados?.length && !D.datos.retirados?.length">Descarga el PDF para firmarlo en papel, o fírmalo aquí en pantalla.</small>
+            </div>
+          </div>
+          <div class="rg-aviso ok" *ngIf="D.datos.firma">
+            <ico n="check"></ico>
+            <div><b>{{ D.datos.firma.papel ? 'Firmado en papel' : 'Firmado en DOZZER' }} el {{ D.datos.firma.fecha }}</b><small>Registró: {{ D.datos.firma.responsableNombre }}</small></div>
+          </div>
+
+          <div class="rg-acciones">
+            <button class="rg-pri" [disabled]="pdfGenerando" (click)="descargarPdf(D)"><ico n="download"></ico>{{ pdfGenerando ? 'Generando…' : 'Descargar PDF' }}</button>
+            <button class="rg-sec" *ngIf="!D.datos.firma" (click)="firma={ a: null, b: null, error: '' }"><ico n="edit"></ico>Firmar en pantalla</button>
+            <button class="rg-sec" *ngIf="!D.datos.firma" [disabled]="firmando" (click)="firmadoEnPapel(D)"><ico n="check"></ico>Ya lo firmó en papel</button>
+            <button class="rg-sec" (click)="app.abrirDocumentoGuardado(D.idDocumento)"><ico n="file"></ico>Ver en Documentos</button>
+          </div>
+        </div>
+
+        <div class="rg-tabla-caja">
+          <table class="rg-tabla">
+            <thead><tr><th>#</th><th>Nombre</th><th>Categoría</th><th>Clave</th><th>Modelo / Serie</th><th>Área</th><th>Piezas</th><th>Estado del bien</th></tr></thead>
+            <tbody>
+              <tr *ngFor="let f of D.datos.filas; let i = index" [class.nuevo]="D.datos.agregados?.includes(f.clave)">
+                <td>{{ i + 1 }}</td><td>{{ f.nombre }}</td><td>{{ f.descripcion || '—' }}</td><td><b>{{ f.clave }}</b></td>
+                <td>{{ f.modeloSerie }}</td><td>{{ f.area || '—' }}</td><td>{{ f.piezas }}</td><td>{{ estadoBien(f.estado) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </ng-container>
+    </ng-container>
+
+    <!-- FIRMA EN PANTALLA -->
+    <div class="rg-modal-fondo" *ngIf="firma" (click)="firma=null">
+      <div class="rg-modal" role="dialog" aria-label="Firmar resguardo" (click)="$event.stopPropagation()">
+        <div class="rg-modal-cab"><b>Firmar resguardo</b><button (click)="firma=null" title="Cerrar">×</button></div>
+        <p>{{ sel?.doc?.datos?.persona?.nombre }} firma que tiene a su cargo los {{ sel?.doc?.datos?.totalBienes }} bienes de su resguardo.</p>
+        <dz-firma [nombre]="sel?.doc?.datos?.persona?.nombre" rol="Resguardante" [permitirPapel]="false" [(valor)]="firma.a"
+                  [idPersona]="sel?.idPersona" [guardada]="app.firmaDePersona(sel?.idPersona)" (guardarPersona)="app.guardarFirmaPersona($event)"></dz-firma>
+        <dz-firma [nombre]="app.nombreUsuario || app.email" rol="Responsable" [propia]="true" [miFirma]="app.miFirma" [permitirPapel]="false"
+                  [(valor)]="firma.b" (guardarMia)="app.guardarMiFirma($event)"></dz-firma>
+        <div class="rg-error" *ngIf="firma.error">{{ firma.error }}</div>
+        <button class="rg-pri ancho" [disabled]="firmando || !firma.a || !firma.b" (click)="enviarFirma({ firmaResguardante: firma.a, firmaResponsable: firma.b })">{{ firmando ? 'Guardando…' : 'Guardar firmas' }}</button>
+      </div>
+    </div>
+  </section>`,
+  styles: [`
+    .rg{max-width:1180px;margin:0 auto;padding:4px 0 40px;color:#16324f}
+    .rg-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
+    .rg-head h1{margin:0 0 6px;font-size:26px}
+    .rg-head p{margin:0;color:#5b6775;font-size:14.5px;max-width:720px;line-height:1.45}
+    .rg-btn{flex-shrink:0;height:40px;padding:0 16px;border:1px solid #d5dde8;border-radius:12px;background:#fff;color:#16324f;font:inherit;font-weight:700;cursor:pointer}
+    .rg-filtros{display:grid;grid-template-columns:220px 1fr 1fr;gap:12px;margin-bottom:12px}
+    .rg-filtros label{display:flex;flex-direction:column;gap:5px;margin:0;min-width:0}
+    .rg-filtros span{font-size:12.5px;font-weight:700;color:#5b6775}
+    .rg-filtros select,.rg-filtros input{height:42px;padding:0 12px;border:1px solid #d5dde8;border-radius:12px;background:#fff;font:inherit;font-size:14.5px;color:#16324f;min-width:0;width:100%}
+    .rg-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+    .rg-chips button{height:36px;padding:0 14px;border:1px solid #d5dde8;border-radius:999px;background:#fff;color:#3c4c61;font:inherit;font-size:13.5px;font-weight:650;cursor:pointer}
+    .rg-chips button.on{background:#16324f;border-color:#16324f;color:#fff}
+    .rg-chips small{opacity:.75;margin-left:4px}
+    .rg-lista{display:flex;flex-direction:column;background:#fff;border:1px solid #e6ebf1;border-radius:16px;overflow:hidden}
+    .rg-fila{display:flex;align-items:center;gap:14px;padding:12px 16px;border:0;border-bottom:1px solid #eef1f5;background:#fff;font:inherit;color:inherit;text-align:left;cursor:pointer}
+    .rg-fila:last-child{border-bottom:0}
+    .rg-fila:hover{background:#f6f9fc}
+    .rg-fila ico{width:18px;height:18px;color:#9aa6b5;flex-shrink:0}
+    .rg-av{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#e8eef7;color:#24507f;font-weight:800;font-size:13px;flex-shrink:0}
+    .rg-quien{flex:1;min-width:0;display:flex;flex-direction:column}
+    .rg-quien b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .rg-quien small{font-size:12.5px;color:#7a8799}
+    .rg-num{font-weight:800;font-size:15px;white-space:nowrap}
+    .rg-num small{font-weight:500;color:#7a8799;font-size:12px}
+    .rg-chip{flex-shrink:0;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;background:#eef1f5;color:#5d6d82;white-space:nowrap}
+    .rg-chip.grande{font-size:13px;padding:6px 12px}
+    .rg-chip.e-FIRMADO{background:#e9f6ef;color:#1d7a4c}
+    .rg-chip.e-PENDIENTE,.rg-chip.e-DESACTUALIZADO{background:#fff3df;color:#8a4b00}
+    .rg-vacio{padding:28px;text-align:center;color:#6b7889;background:#fff;border:1px dashed #d5dde8;border-radius:16px;margin-bottom:12px}
+    .rg-link{border:0;background:none;padding:0;color:#2f63a3;font:inherit;font-weight:700;cursor:pointer}
+    .rg-volver{margin-bottom:12px}
+    .rg-card{background:#fff;border:1px solid #e6ebf1;border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:0 6px 20px rgba(22,50,79,.05)}
+    .rg-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+    .rg-card h2{margin:0 0 4px;font-size:21px}
+    .rg-card-top p{margin:0;color:#7a8799;font-size:13.5px}
+    .rg-datos{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:16px 0}
+    .rg-datos div{background:#f5f7fa;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}
+    .rg-datos small{font-size:11.5px;font-weight:700;color:#7a8799;text-transform:uppercase;letter-spacing:.03em}
+    .rg-datos b{font-size:14px;overflow-wrap:anywhere}
+    .rg-aviso{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#fff6e6;color:#7a4300;margin-bottom:14px}
+    .rg-aviso.ok{background:#eaf6ef;color:#1d6b44}
+    .rg-aviso ico{width:20px;height:20px;flex-shrink:0;margin-top:1px}
+    .rg-aviso div{display:flex;flex-direction:column;gap:2px}
+    .rg-aviso small{font-size:13px}
+    .rg-acciones{display:flex;flex-wrap:wrap;gap:10px}
+    .rg-pri,.rg-sec{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px;border-radius:12px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+    .rg-pri{border:0;background:#16324f;color:#fff}
+    .rg-sec{border:1px solid #d5dde8;background:#fff;color:#16324f}
+    .rg-pri:disabled,.rg-sec:disabled{opacity:.55;cursor:default}
+    .rg-pri ico,.rg-sec ico{width:18px;height:18px}
+    .rg-pri.ancho{width:100%;justify-content:center;margin-top:4px}
+    .rg-tabla-caja{background:#fff;border:1px solid #e6ebf1;border-radius:16px;overflow-x:auto}
+    .rg-tabla{width:100%;border-collapse:collapse;font-size:13.5px;min-width:820px}
+    .rg-tabla th{background:#16324f;color:#fff;text-align:left;padding:10px;font-size:12.5px;font-weight:700;white-space:nowrap}
+    .rg-tabla td{padding:9px 10px;border-bottom:1px solid #eef1f5}
+    .rg-tabla tr:nth-child(even) td{background:#f8fafc}
+    .rg-tabla tr.nuevo td{background:#eef7ff}
+    .rg-modal-fondo{position:fixed;inset:0;z-index:1000;background:rgba(14,26,42,.45);display:grid;place-items:center;padding:16px}
+    .rg-modal{width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#fff;border-radius:20px;padding:18px;display:flex;flex-direction:column;gap:12px}
+    .rg-modal-cab{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+    .rg-modal-cab button{border:0;background:#eef1f5;width:32px;height:32px;border-radius:50%;font-size:20px;cursor:pointer}
+    .rg-modal p{margin:0;color:#5b6775;font-size:14px}
+    .rg-error{color:#b42318;font-size:13.5px}
+    @media (max-width:760px){
+      .rg-head{flex-direction:column}
+      .rg-filtros{grid-template-columns:1fr}
+      .rg-datos{grid-template-columns:1fr 1fr}
+      .rg-num small{display:none}
+      .rg-card-top{flex-direction:column}
+    }
+  `]
+})
+export class ResguardosComponent implements OnChanges {
+  @Input() app: any;
+  @Input() activo = false;
+
+  readonly FILTROS = [
+    { k: 'todos', t: 'Todos' }, { k: 'pendientes', t: 'Pendientes de firma' }, { k: 'firmados', t: 'Firmados' }, { k: 'sin', t: 'Sin generar' }
+  ];
+  lista: any[] = [];
+  cargando = false;
+  error = '';
+  idSede: any = null;
+  q = '';
+  filtro = 'todos';
+  sel: any = null;
+  firma: any = null;
+  firmando = false;
+  pdfGenerando = false;
+
+  ngOnChanges(c: SimpleChanges): void {
+    if (c['activo'] && this.activo) { this.sel = null; this.cargar(); }
+  }
+
+  cargar(): void {
+    this.cargando = true;
+    this.error = '';
+    this.app.http.get(this.app.api + '/resguardos').subscribe({
+      next: (r: any[]) => { this.lista = r || []; this.cargando = false; },
+      error: (e: any) => { this.cargando = false; this.error = this.app.mensajeError(e, 'No se pudieron cargar los resguardos.'); }
+    });
+  }
+
+  get sedes(): any[] {
+    const m = new Map<any, string>();
+    this.lista.forEach(p => { if (p.idSede != null) m.set(p.idSede, p.sede); });
+    return [...m.entries()].map(([idSede, sede]) => ({ idSede, sede })).sort((a, b) => a.sede.localeCompare(b.sede));
+  }
+
+  get personasSede(): any[] {
+    return this.lista.filter(p => this.idSede == null || p.idSede === this.idSede);
+  }
+
+  private norm(t: any): string {
+    return String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  }
+
+  private pasa(p: any, k: string): boolean {
+    if (k === 'pendientes') return p.estado === 'PENDIENTE' || p.estado === 'DESACTUALIZADO';
+    if (k === 'firmados') return p.estado === 'FIRMADO';
+    if (k === 'sin') return p.estado === 'SIN_GENERAR';
+    return true;
+  }
+
+  cuenta(k: string): number {
+    return this.personasSede.filter(p => this.pasa(p, k)).length;
+  }
+
+  get filtrados(): any[] {
+    const q = this.norm(this.q).trim();
+    return this.personasSede.filter(p => this.pasa(p, this.filtro) &&
+      (!q || this.norm(p.nombre).includes(q) || this.norm(p.numeroEmpleado).includes(q)));
+  }
+
+  etiqueta(e: string): string {
+    return e === 'FIRMADO' ? 'Firmado' : e === 'PENDIENTE' ? 'Pendiente de firma' : e === 'DESACTUALIZADO' ? 'Por actualizar' : 'Sin generar';
+  }
+
+  estadoBien(e: any): string {
+    const s = String(e || '').toUpperCase();
+    return s === 'BUENO' ? 'BUEN ESTADO' : s === 'MALO' ? 'MAL ESTADO' : s || '—';
+  }
+
+  iniciales(n: string): string {
+    return String(n || '').split(/\s+/).filter(x => x).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+  }
+
+  abrir(p: any): void {
+    this.sel = { idPersona: p.idPersona, cargando: true, error: '', doc: null };
+    window.scrollTo({ top: 0 });
+    this.app.http.get(this.app.api + '/resguardos/persona/' + p.idPersona).subscribe({
+      next: (r: any) => {
+        if (!this.sel || this.sel.idPersona !== p.idPersona) return;
+        this.sel.cargando = false;
+        this.sel.doc = r;
+        const fila = this.lista.find(x => x.idPersona === p.idPersona);
+        if (fila) { fila.estado = r.estadoFirma; fila.idDocumento = r.idDocumento; }
+      },
+      error: (e: any) => {
+        if (!this.sel || this.sel.idPersona !== p.idPersona) return;
+        this.sel.cargando = false;
+        this.sel.error = this.app.mensajeError(e, 'No se pudo abrir su resguardo.');
+      }
+    });
+  }
+
+  async descargarPdf(D: any): Promise<void> {
+    this.pdfGenerando = true;
+    try {
+      const blob: Blob = await this.app.crearPdfFormato({ ...D.datos, tipo: 'RESGUARDO', idDocumento: D.idDocumento });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = String(D.datos.persona?.nombre || 'Resguardo').toUpperCase() + '_ Resguardo.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    } catch {
+      this.app.notificar('error', 'No se generó el PDF', 'Inténtalo de nuevo.', 0);
+    } finally {
+      this.pdfGenerando = false;
+    }
+  }
+
+  firmadoEnPapel(D: any): void {
+    if (!confirm('¿Confirmas que ' + (D.datos.persona?.nombre || 'la persona') + ' ya firmó su resguardo en papel?')) return;
+    this.enviarFirma({ papel: true });
+  }
+
+  enviarFirma(body: any): void {
+    const sel = this.sel, D = sel?.doc;
+    if (!D) return;
+    this.firmando = true;
+    this.app.http.post(this.app.api + '/resguardos/' + D.idDocumento + '/firmar', body).subscribe({
+      next: (r: any) => {
+        this.firmando = false;
+        this.firma = null;
+        D.datos = r.datos;
+        const fila = this.lista.find(x => x.idPersona === sel.idPersona);
+        if (fila) fila.estado = 'FIRMADO';
+        this.app.notificar('exito', 'Resguardo firmado', 'Quedó guardado en Documentos → Resguardos individuales.');
+      },
+      error: (e: any) => {
+        this.firmando = false;
+        const msg = this.app.mensajeError(e, 'No se guardó la firma.');
+        if (this.firma) this.firma.error = msg;
+        else this.app.notificar('error', 'No se registró la firma', msg, 0);
+      }
+    });
+  }
+}
+
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, IcoComponent, ElegirComponent, FirmaComponent, VehiculosComponent, ReportesComponent, RequisicionesComponent, RequisicionPanelComponent, ProximamenteComponent],
+  imports: [CommonModule, FormsModule, IcoComponent, ElegirComponent, FirmaComponent, VehiculosComponent, ReportesComponent, RequisicionesComponent, RequisicionPanelComponent, ProximamenteComponent, ResguardosComponent],
   template: `
   <div class="app-shell">
 
@@ -3201,6 +3545,9 @@ export class ProximamenteComponent {
           <button class="nav-item" *ngIf="isAdmin" [class.active]="section==='actualizar'" (click)="irA('actualizar')">
             <span class="nav-icon"><ico n="qr"></ico></span><span>Actualizar</span>
             <span class="nav-badge" *ngIf="actEnviando > 0">{{ actEnviando }}</span>
+          </button>
+          <button class="nav-item" [style.display]="isAdmin || canAuthorize ? null : 'none'" [class.active]="section==='resguardos'" (click)="irA('resguardos')">
+            <span class="nav-icon"><ico n="idcard"></ico></span><span>Resguardo individual</span>
           </button>
           <button class="nav-item" *ngIf="verInventarioAnual" [class.active]="section==='anual'" (click)="irA('anual')">
             <span class="nav-icon"><ico n="clipboard"></ico></span><span>Inventario físico</span>
@@ -6542,6 +6889,9 @@ export class ProximamenteComponent {
 
           <!-- REPORTE POR CATEGORÍA: componente aparte -->
           <dz-reportes [app]="appRef"></dz-reportes>
+
+          <!-- RESGUARDO INDIVIDUAL: componente aparte -->
+          <dz-resguardos [app]="appRef" [activo]="section==='resguardos'"></dz-resguardos>
 
           <!-- DOCUMENTOS -->
           <section *ngIf="section==='documentos'">
@@ -10594,7 +10944,7 @@ export class AppComponent {
     try { ui = JSON.parse(localStorage.getItem('dozzer_ui_' + this.email) || 'null'); } catch { ui = null; }
     if (!ui || typeof ui !== 'object') return;
     const permitidas = ['inicio', 'bienes', 'solicitudes', 'documentos', 'requisiciones']
-      .concat(this.verInventarioAnual ? ['anual'] : [], this.isAdmin ? ['catalogos'] : [], this.isAdmin || this.canAuthorize ? ['calibracion', 'reportes'] : []);
+      .concat(this.verInventarioAnual ? ['anual'] : [], this.isAdmin ? ['catalogos'] : [], this.isAdmin || this.canAuthorize ? ['calibracion', 'reportes', 'resguardos'] : []);
     if (permitidas.includes(ui.s)) this.section = ui.s;
     this.vistaInv = 'bienes'; // Bienes siempre abre en tarjetas; la tabla se elige a mano
     if (this.section === 'documentos' && ['menu', 'ALTA', 'BAJA', 'ACTAS', 'RESGUARDO', 'REQUISICION', 'TRANSFERENCIA'].includes(ui.d)) { this.docsVista = ui.d; this.loadDocumentos(); }
@@ -19668,7 +20018,7 @@ export class AppComponent {
       'Nombre y firma del ' + String(d.recursosCargo || 'Jefe de Recursos Materiales').toLowerCase(), firma?.responsable);
     if (firma?.fecha) {
       doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(...GRIS);
-      doc.text('Firmado en DOZZER el ' + firma.fecha + (firma.conforme === false ? ' · con diferencias señaladas' : ' · de conformidad'), X + W / 2, y + 47, { align: 'center' });
+      doc.text((firma.papel ? 'Firmado en papel · registrado en DOZZER el ' : 'Firmado en DOZZER el ') + firma.fecha + (firma.conforme === false ? ' · con diferencias señaladas' : ' · de conformidad'), X + W / 2, y + 47, { align: 'center' });
     }
 
     // Marca de agua y pie en todas las hojas
