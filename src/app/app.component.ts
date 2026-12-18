@@ -3483,7 +3483,7 @@ export class ResguardosComponent implements OnChanges {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = String(D.datos.persona?.nombre || 'Resguardo').toUpperCase() + (this.veh ? '_ Resguardo vehicular.pdf' : '_ Resguardo.pdf');
+      a.download = String(D.datos.persona?.nombre || 'Resguardo').toUpperCase() + (this.veh ? '_ RESGUARDO VEHICULAR DOZZER.pdf' : '_ Resguardo.pdf');
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -3511,7 +3511,7 @@ export class ResguardosComponent implements OnChanges {
         D.datos = r.datos;
         const fila = this.lista.find(x => x.idPersona === sel.idPersona);
         if (fila) fila.estado = 'FIRMADO';
-        this.app.notificar('exito', 'Resguardo firmado', this.veh ? 'Quedó guardado en Documentos → Resguardos vehiculares.' : 'Quedó guardado en Documentos → Resguardos individuales.');
+        this.app.notificar('exito', 'Resguardo firmado', this.veh ? 'Quedó guardado en Documentos → RESGUARDO VEHICULAR DOZZER.' : 'Quedó guardado en Documentos → Resguardos individuales.');
       },
       error: (e: any) => {
         this.firmando = false;
@@ -3534,9 +3534,9 @@ export class ResguardosComponent implements OnChanges {
     <div class="sidebar-backdrop" *ngIf="logged && !mustChangePassword && !menuCollapsed" (click)="menuCollapsed=true"></div>
     <aside class="sidebar" [class.collapsed]="menuCollapsed" *ngIf="logged && !mustChangePassword">
       <div class="brand">
-        <div class="brand-icon">D</div>
+        <div class="brand-icon"><img src="emblema-blanco.png" alt=""></div>
         <div class="brand-text">
-          <strong>DOZZER</strong>
+          <strong>Control <em>360</em> DOZZER</strong>
           <small>Construcción y Asesoría S.A. de C.V.</small>
         </div>
         <button class="sidebar-close" title="Cerrar menú" (click)="menuCollapsed=true">×</button>
@@ -3715,11 +3715,10 @@ export class ResguardosComponent implements OnChanges {
       <section class="lg-screen" *ngIf="!logged">
         <form class="lg-card" (ngSubmit)="doLogin()" autocomplete="on">
 
-          <img class="lg-logo-img" src="logo-dozzer.png" alt="DOZZER Construcción y Asesoría S.A. de C.V.">
+          <img class="lg-logo-img" src="logo-control360.png" alt="Control 360 DOZZER">
 
           <div class="lg-titles">
-            <h1>INVENTARIOS</h1>
-            <p>CONTROL &amp; ACTIVOS</p>
+            <p class="lg-lema">Todo bajo control, <b>en una sola vuelta</b></p>
           </div>
 
           <ng-container *ngIf="!modoRecuperar">
@@ -3812,7 +3811,7 @@ export class ResguardosComponent implements OnChanges {
           </ng-container>
 
           <footer class="lg-footer">
-            <p>DOZZER INVENTORY CONTROL SYSTEM V1.0 • © {{ anioActual }}</p>          </footer>
+            <p>CONTROL 360 DOZZER • © {{ anioActual }}</p>          </footer>
         </form>
       </section>
 
@@ -3820,8 +3819,7 @@ export class ResguardosComponent implements OnChanges {
       <section class="login-screen" *ngIf="logged && mustChangePassword">
         <div class="login-card password-card">
           <div class="brand login-brand">
-            <div class="brand-icon">D</div>
-            <strong>DOZZER</strong>
+            <img class="login-brand-img" src="logo-control360.png" alt="Control 360 DOZZER">
           </div>
 
           <h1>Crea tu contraseña</h1>
@@ -3975,14 +3973,14 @@ export class ResguardosComponent implements OnChanges {
       <!-- BIENVENIDA (al iniciar sesión) -->
       <div class="bv" *ngIf="logged && bienvenida && !mustChangePassword" (click)="bienvenida=false">
         <div class="bv-in">
-          <img class="bv-logo" src="logo-dozzer.png" alt="DOZZER Construcción y Asesoría">
+          <img class="bv-logo" src="logo-control360.png" alt="Control 360 DOZZER">
           <span class="bv-chip">{{ saludoHora }} · {{ fechaHoy }}</span>
           <h1>Hola, {{ primerNombre | titlecase }} <span class="saludo-mano">👋</span></h1>
-          <p>Bienvenido al sistema oficial de inventarios.</p>
+          <p>Bienvenido a Control 360 DOZZER.</p>
           <div class="bv-barra"><span></span></div>
           <small class="bv-tip">Toca para continuar</small>
         </div>
-        <footer class="bv-pie">DOZZER INVENTORY CONTROL SYSTEM · © {{ anioActual }}</footer>
+        <footer class="bv-pie">CONTROL 360 DOZZER · © {{ anioActual }}</footer>
       </div>
 
       <!-- EMERGENCIA VEHICULAR: botón flotante siempre visible -->
@@ -4362,7 +4360,7 @@ export class ResguardosComponent implements OnChanges {
         <!-- TOPBAR -->
         <header class="topbar">
           <button class="menu-toggle" title="Menú" (click)="menuCollapsed=!menuCollapsed">☰<span class="toggle-badge" *ngIf="pendientesBadge > 0">{{ pendientesBadge }}</span></button>
-          <img class="top-logo" src="logo-dozzer.png" alt="DOZZER" title="Inicio" (click)="irA('inicio')">
+          <img class="top-logo" src="logo-control360-h.png" alt="Control 360 DOZZER" title="Inicio" (click)="irA('inicio')">
           <button class="sync-chip top-sync" *ngIf="(cola.total || !enLinea) && !(section==='anual' && anualVista==='captura')" [ngClass]="'sync-' + estadoSync" (click)="tocarSync()">{{ textoSync }}</button>
         </header>
 
@@ -4375,10 +4373,10 @@ export class ResguardosComponent implements OnChanges {
           <!-- INICIO: el saludo es la primera vista -->
           <section *ngIf="section==='inicio'" class="bv ini">
             <div class="bv-in">
-              <img class="bv-logo" src="logo-dozzer.png" alt="DOZZER Construcción y Asesoría">
+              <img class="bv-logo" src="logo-control360.png" alt="Control 360 DOZZER">
               <span class="bv-chip">{{ saludoHora }} · {{ fechaHoy }}</span>
               <h1>Hola, {{ primerNombre | titlecase }} <span class="saludo-mano">👋</span></h1>
-              <p>Bienvenido al sistema oficial de inventarios.</p>
+              <p>Bienvenido a Control 360 DOZZER.</p>
               <button class="btn-primary ini-menu" (click)="menuCollapsed=false"><span>☰</span> ¿A dónde vamos?</button>
               <div class="ini-pend" *ngIf="rqPorAtender || (pendientesBadge - rqPorAtender) > 0 || ((isAdmin || canAuthorize) && (alertasCM.vencidas + alertasCM.proximas) > 0)">
                 <button *ngIf="(isAdmin || canAuthorize) && (alertasCM.vencidas + alertasCM.proximas) > 0" (click)="irA('calibracion'); calFiltro = alertasCM.vencidas ? 'vencida' : 'proxima'"><ico n="gauge"></ico>{{ alertasCM.vencidas ? alertasCM.vencidas + (alertasCM.vencidas === 1 ? ' equipo vencido' : ' equipos vencidos') : '' }}{{ alertasCM.vencidas && alertasCM.proximas ? ' · ' : '' }}{{ alertasCM.proximas ? alertasCM.proximas + ' por vencer' : '' }}</button>
@@ -4386,7 +4384,7 @@ export class ResguardosComponent implements OnChanges {
                 <button *ngIf="rqPorAtender" (click)="irA('requisiciones')"><ico n="lista"></ico>{{ rqPorAtender }} {{ rqPorAtender === 1 ? 'requisición por atender' : 'requisiciones por atender' }}</button>
               </div>
             </div>
-            <footer class="bv-pie">DOZZER INVENTORY CONTROL SYSTEM · © {{ anioActual }}</footer>
+            <footer class="bv-pie">CONTROL 360 DOZZER · © {{ anioActual }}</footer>
           </section>
 
           <section *ngIf="section==='bienes'">
@@ -6922,7 +6920,7 @@ export class ResguardosComponent implements OnChanges {
             <div class="inv-head">
               <div>
                 <button class="inv-back" *ngIf="docsVista!=='menu'" (click)="docsVista='menu'; docsBusqueda=''">← Documentos</button>
-                <h1>{{ docsVista==='menu' ? 'Documentos' : (docsVista==='ALTA' ? 'Formatos de alta' : docsVista==='BAJA' ? 'Formatos de baja' : docsVista==='RESGUARDO' ? 'Resguardos individuales' : docsVista==='RESGUARDO_VEHICULAR' ? 'Resguardos vehiculares' : docsVista==='TRANSFERENCIA' ? 'Transferencias' : docsVista==='REQUISICION' ? 'Requisiciones autorizadas' : 'Actas de inventario') }}</h1>
+                <h1>{{ docsVista==='menu' ? 'Documentos' : (docsVista==='ALTA' ? 'Formatos de alta' : docsVista==='BAJA' ? 'Formatos de baja' : docsVista==='RESGUARDO' ? 'Resguardos individuales' : docsVista==='RESGUARDO_VEHICULAR' ? 'RESGUARDO VEHICULAR DOZZER' : docsVista==='TRANSFERENCIA' ? 'Transferencias' : docsVista==='REQUISICION' ? 'Requisiciones autorizadas' : 'Actas de inventario') }}</h1>
                 <p class="inv-resumen">
                   {{ isAdmin || canAuthorize ? 'Formatos autorizados de tu sede.' : 'Tus formatos autorizados.' }}
                   Se generan solos al autorizar y se abren aquí mismo.
@@ -6984,7 +6982,7 @@ export class ResguardosComponent implements OnChanges {
               </button>
               <button class="inv-tile t-resguardo" (click)="docsVista='RESGUARDO_VEHICULAR'">
                 <span class="tile-ico"><ico n="car"></ico></span>
-                <span class="tile-text"><strong>Resguardo vehicular</strong><small>Vehículos de cada titular</small></span>
+                <span class="tile-text"><strong>RESGUARDO VEHICULAR DOZZER</strong><small>Vehículos de cada titular</small></span>
                 <span class="tile-num">{{ docsCargando && !documentosLista.length ? '…' : conteoDocs('RESGUARDO_VEHICULAR') }}<em>resguardos</em></span>
                 <span class="tile-go">Ver resguardos →</span>
               </button>
@@ -7210,9 +7208,13 @@ export class ResguardosComponent implements OnChanges {
     .toggle-badge{position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:#d9484f;color:#fff;font-size:12px;font-weight:800;line-height:17px;text-align:center;box-shadow:0 0 0 2px #fff}
     .menu-toggle:hover{background:#f1f4f8;color:#17263d}
     .brand{display:flex;align-items:center;gap:12px;margin-bottom:37px}
-    .brand-icon{width:39px;height:39px;background:#fff;color:#193452;border-radius:11px;display:grid;place-items:center;font-size:25px;font-weight:900}
+    .brand-icon{width:42px;height:42px;background:#0b1b3a;border:1px solid #2b405e;color:#fff;border-radius:11px;display:grid;place-items:center;flex-shrink:0;overflow:hidden}
+    .brand-icon img{width:34px;height:auto;display:block}
+    .lg-titles p.lg-lema{font-size:15px;font-weight:600;font-style:italic;letter-spacing:.3px;color:#5f6f86;padding:0}.lg-lema b{color:#f97316;font-weight:700}
+    .login-brand-img{display:block;width:min(240px,70%);height:auto;margin:0 auto}
     .brand-text{display:flex;flex-direction:column;gap:4px;min-width:0}
-    .brand-text strong{font-size:20px;letter-spacing:1.2px}
+    .brand-text strong{font-size:17px;letter-spacing:.4px;white-space:nowrap}
+    .brand-text strong em{font-style:normal;color:#f97316}
     .brand-text small{font-size:12px;color:#b9c6d7;white-space:nowrap}
     .menu-label{font-size:12px;letter-spacing:1.4px;color:#8192aa;font-weight:700;margin:5px 10px 12px}
     .nav-item{width:100%;border:0;background:transparent;color:#c1ccdb;display:flex;align-items:center;gap:14px;padding:13px 14px;border-radius:9px;text-align:left;margin-bottom:6px;font-size:15px;cursor:pointer}
@@ -7324,7 +7326,7 @@ export class ResguardosComponent implements OnChanges {
     .nav-icon ico{width:21px;height:21px}
     .side-op>span:first-child{display:grid;place-items:center}
     .side-op ico{width:19px;height:19px}
-    .top-logo{height:26px;width:auto;display:block;margin-right:auto}
+    .top-logo{height:34px;width:auto;display:block;margin-right:auto}
     /* --- bienvenida --- */
     .bv{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:400;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;cursor:pointer;
         background:radial-gradient(900px 520px at 50% -8%,#e3edf9 0%,#f6f9fd 45%,#fff 75%);animation:fadeIn .3s ease both}
@@ -10954,7 +10956,7 @@ export class AppComponent {
   ngDoCheck(): void {
     this.sincronizarHistorial();
     const n = this.logged && !this.mustChangePassword ? this.pendientesBadge : 0;
-    const titulo = (n > 0 ? '(' + n + ') ' : '') + 'DOZZER';
+    const titulo = (n > 0 ? '(' + n + ') ' : '') + 'Control 360 DOZZER';
     if (document.title !== titulo) document.title = titulo;
     if (!this.logged || this.mustChangePassword || !this.email) return;
     const g = this.cap?.grupo;
@@ -18387,7 +18389,7 @@ export class AppComponent {
       case 'ACTA_CIERRE': return 'Acta de cierre';
       case 'BAJA': return 'Formato de Baja';
       case 'RESGUARDO': return 'Resguardo individual';
-      case 'RESGUARDO_VEHICULAR': return 'Resguardo vehicular';
+      case 'RESGUARDO_VEHICULAR': return 'Resguardo vehicular DOZZER';
       case 'TRANSFERENCIA': return 'Formato de transferencia';
       case 'REQUISICION': return 'Requisición de compra';
       default: return 'Formato de Alta';
@@ -19728,7 +19730,7 @@ export class AppComponent {
     BAJA: { titulo: 'BAJA', clave: 'FA-04-02-04', emision: '01 DE JUNIO DEL 2026', revision: '0' },
     TRANSFERENCIA: { titulo: 'TRANSFERENCIA DE BIENES', clave: 'FA-04-02-05', emision: '01 DE JUNIO DEL 2026', revision: '0' },
     RESGUARDO: { titulo: 'RESGUARDO DE INVENTARIOS', clave: 'FA-04-02-02', revision: '2' },
-    RESGUARDO_VEHICULAR: { titulo: 'RESGUARDO VEHICULAR', clave: '', revision: '0' }
+    RESGUARDO_VEHICULAR: { titulo: 'RESGUARDO VEHICULAR DOZZER', clave: '', revision: '0' }
   };
 
   // Encabezado como en los formatos en papel: logo | razón social y nombre del formato | clave, emisión y revisión.
@@ -19747,6 +19749,7 @@ export class AppComponent {
     doc.setFont('helvetica', 'bold'); doc.setFontSize(7.2); doc.setTextColor(110, 120, 135);
     doc.text('DOZZER CONSTRUCCIÓN Y ASESORÍA S.A. DE C.V.', cx, Y + 7.5, { align: 'center' });
     doc.setFontSize(c.titulo.length > 14 ? 13 : 17); doc.setTextColor(23, 38, 61);
+    while (doc.getTextWidth(c.titulo) > W - WL - WR - 6 && doc.getFontSize() > 9) doc.setFontSize(doc.getFontSize() - 0.5);
     doc.text(c.titulo, cx, Y + 16, { align: 'center' });
     doc.setDrawColor(...acento); doc.setLineWidth(0.9); doc.line(cx - 12, Y + 19.2, cx + 12, Y + 19.2);
     const filas: [string, string][] = [['CLAVE', c.clave], ['FECHA DE EMISIÓN', c.emision || ''], ['NO. DE REVISIÓN', c.revision]]
@@ -20041,7 +20044,7 @@ export class AppComponent {
       if (d.historico) this.marcaAgua(doc, 'HISTÓRICO', [110, 125, 145], 165);
       doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, 264, R, 264);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
-      doc.text('Resguardo vehicular · DOZZER Construcción y Asesoría S.A. de C.V.', X, 269);
+      doc.text('RESGUARDO VEHICULAR DOZZER · Control 360 DOZZER', X, 269);
       doc.text('Folio ' + (d.folio || '') + ' · Página ' + i + ' de ' + paginas + ' · Generado el ' + sello, R, 269, { align: 'right' });
     }
     return doc.output('blob');

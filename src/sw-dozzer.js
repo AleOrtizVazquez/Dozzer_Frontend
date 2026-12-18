@@ -4,7 +4,7 @@
 // - Recibe los avisos (Web Push) aunque la app esté cerrada.
 // Los datos (API en Render) y las fotos (Cloudinary) no pasan por aquí: los maneja la app.
 
-const CACHE = 'dozzer-app-v4';
+const CACHE = 'dozzer-app-v5';
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil((async () => {
@@ -44,7 +44,7 @@ self.addEventListener('push', e => {
   self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     .then(cs => cs.forEach(c => c.postMessage({ tipo: 'dozzer-aviso', titulo: d.titulo || '', url: d.url || '/' })))
     .catch(() => {});
-  e.waitUntil(self.registration.showNotification(d.titulo || 'DOZZER', {
+  e.waitUntil(self.registration.showNotification(d.titulo || 'Control 360 DOZZER', {
     body: d.cuerpo || '',
     icon: 'icono-192.png',
     badge: 'icono-badge-96.png',
