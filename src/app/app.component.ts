@@ -3537,7 +3537,7 @@ export class ResguardosComponent implements OnChanges {
         <div class="brand-icon"><img src="emblema-blanco.png" alt=""></div>
         <div class="brand-text">
           <strong>Control <em>360</em> DOZZER</strong>
-          <small>Construcción y Asesoría S.A. de C.V.</small>
+          <small>Todo bajo control, en una sola vuelta.</small>
         </div>
         <button class="sidebar-close" title="Cerrar menú" (click)="menuCollapsed=true">×</button>
       </div>
