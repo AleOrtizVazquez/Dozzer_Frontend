@@ -3715,8 +3715,11 @@ export class ResguardosComponent implements OnChanges {
       <section class="lg-screen" *ngIf="!logged">
         <form class="lg-card" (ngSubmit)="doLogin()" autocomplete="on">
 
-          <img class="lg-logo-img" src="banner-control360.jpg" alt="Control 360 DOZZER · Todo bajo control, en una sola vuelta">
+          <img class="lg-logo-img" src="logo-control360.png" alt="Control 360 DOZZER">
 
+          <div class="lg-titles">
+            <p class="lg-lema">Todo bajo control, <b>en una sola vuelta</b></p>
+          </div>
 
           <ng-container *ngIf="!modoRecuperar">
           <div class="lg-field" [class.invalid]="error">
@@ -3970,7 +3973,7 @@ export class ResguardosComponent implements OnChanges {
       <!-- BIENVENIDA (al iniciar sesión) -->
       <div class="bv" *ngIf="logged && bienvenida && !mustChangePassword" (click)="bienvenida=false">
         <div class="bv-in">
-          <img class="bv-logo" src="banner-control360.jpg" alt="Control 360 DOZZER">
+          <img class="bv-logo" src="logo-control360.png" alt="Control 360 DOZZER">
           <span class="bv-chip">{{ saludoHora }} · {{ fechaHoy }}</span>
           <h1>Hola, {{ primerNombre | titlecase }} <span class="saludo-mano">👋</span></h1>
           <p>Bienvenido a Control 360 DOZZER.</p>
@@ -4370,7 +4373,7 @@ export class ResguardosComponent implements OnChanges {
           <!-- INICIO: el saludo es la primera vista -->
           <section *ngIf="section==='inicio'" class="bv ini">
             <div class="bv-in">
-              <img class="bv-logo" src="banner-control360.jpg" alt="Control 360 DOZZER">
+              <img class="bv-logo" src="logo-control360.png" alt="Control 360 DOZZER">
               <span class="bv-chip">{{ saludoHora }} · {{ fechaHoy }}</span>
               <h1>Hola, {{ primerNombre | titlecase }} <span class="saludo-mano">👋</span></h1>
               <p>Bienvenido a Control 360 DOZZER.</p>
@@ -7327,8 +7330,8 @@ export class ResguardosComponent implements OnChanges {
     /* --- bienvenida --- */
     .bv{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:400;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;cursor:pointer;
         background:radial-gradient(900px 520px at 50% -8%,#e3edf9 0%,#f6f9fd 45%,#fff 75%);animation:fadeIn .3s ease both}
-    .bv-in{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:620px;width:100%}
-    .bv-logo{width:100%;height:auto;margin-bottom:30px;border-radius:16px;box-shadow:0 14px 36px #0b1b3a33;animation:fadeUp .6s ease backwards}
+    .bv-in{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:520px;width:100%}
+    .bv-logo{width:min(300px,74%);height:auto;margin-bottom:34px;animation:fadeUp .6s ease backwards}
     .bv-chip{font-size:13.5px;font-weight:700;color:#4f6f95;background:#eaf1f9;padding:6px 14px;border-radius:999px;margin-bottom:18px;animation:fadeUp .6s .1s ease backwards}
     .bv h1{margin:0 0 12px;font-size:38px;font-weight:800;letter-spacing:-.8px;color:#111c2e;animation:fadeUp .6s .18s ease backwards}
     .bv p{margin:0;font-size:16.5px;line-height:1.6;color:#4b5a6d;animation:fadeUp .6s .26s ease backwards}
@@ -9235,7 +9238,7 @@ export class ResguardosComponent implements OnChanges {
     /* ---------- LOGIN ---------- */
     .lg-screen{min-height:100vh;background:#fff;display:flex;justify-content:center;padding:48px 16px 32px}
     .lg-card{width:min(440px,100%);display:flex;flex-direction:column;align-items:stretch;animation:fadeUp .5s ease backwards}
-    .lg-logo-img{display:block;align-self:flex-start;position:relative;left:50%;transform:translateX(-50%);width:min(680px,calc(100vw - 32px));max-width:none;height:auto;margin:8px 0 36px;border-radius:16px;box-shadow:0 14px 36px #0b1b3a33}
+    .lg-logo-img{display:block;width:min(340px,86%);height:auto;margin:24px auto 44px}
     .lg-titles{text-align:center;margin-bottom:40px}
     .lg-titles h1{margin:0 0 12px;font-size:23px;font-weight:800;letter-spacing:6px;color:#111827;padding-left:6px}
     .lg-titles p{margin:0;font-size:14.5px;font-weight:700;letter-spacing:5px;color:#5f6f86;padding-left:5px}
@@ -9289,7 +9292,7 @@ export class ResguardosComponent implements OnChanges {
     .lg-footer{margin-top:36px;padding-top:26px;border-top:1px solid #edf0f4;text-align:center}
     .lg-footer p{margin:0 0 8px;font-size:12.5px;font-weight:600;letter-spacing:2.2px;color:#8a95a6}
     .lg-footer b{color:#1f2937;font-weight:800}
-    @media (max-width:480px){.lg-screen{padding-top:16px}.lg-logo-img{margin:4px 0 28px;border-radius:12px}.lg-titles h1{letter-spacing:5px}.lg-titles p{letter-spacing:3.5px}}
+    @media (max-width:480px){.lg-screen{padding-top:24px}.lg-logo-img{margin:20px auto 34px}.lg-titles h1{letter-spacing:5px}.lg-titles p{letter-spacing:3.5px}}
     @keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
     @keyframes spin{to{transform:rotate(360deg)}}
     @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
