@@ -3714,11 +3714,7 @@ export class ResguardosComponent implements OnChanges {
       <!-- LOGIN -->
       <section class="lg-screen" *ngIf="!logged">
         <aside class="lg-foto">
-          <div class="lg-placa">
-            <img src="logo-control360-h-blanco.png" alt="Control 360 DOZZER">
-            <p>Todo bajo control, <b>en una sola vuelta.</b></p>
-            <div class="lg-chips"><span>Bienes</span><span>Vehículos</span><span>Inventarios</span><span>Documentos</span></div>
-          </div>
+          <img class="lg-banner" src="banner-control360.jpg" alt="Control 360 DOZZER · Todo bajo control, en una sola vuelta">
         </aside>
         <div class="lg-lado">
         <form class="lg-card" (ngSubmit)="doLogin()" autocomplete="on">
@@ -3767,7 +3763,7 @@ export class ResguardosComponent implements OnChanges {
           <button type="button" class="lg-forgot" (click)="abrirRecuperacion()">¿Olvidaste tu contraseña?</button>
 
           <div class="lg-instalar" *ngIf="!appInstalada && (instalarPrompt || esIOS)">
-            <button type="button" *ngIf="instalarPrompt" (click)="instalarApp()"><ico n="download"></ico> Instalar DOZZER como app</button>
+            <button type="button" *ngIf="instalarPrompt" (click)="instalarApp()"><ico n="download"></ico> Instalar Control 360 como app</button>
             <p *ngIf="!instalarPrompt && esIOS"><ico n="download"></ico> Para instalarla en iPhone: toca Compartir <b>⬆</b> y luego <b>Agregar a inicio</b>.</p>
           </div>
 
@@ -4383,20 +4379,38 @@ export class ResguardosComponent implements OnChanges {
 
           <!-- INVENTARIO -->
           <!-- INICIO: el saludo es la primera vista -->
-          <section *ngIf="section==='inicio'" class="bv ini">
-            <div class="bv-in">
-              <img class="bv-logo" src="logo-control360.png" alt="Control 360 DOZZER">
-              <span class="bv-chip">{{ saludoHora }} · {{ fechaHoy }}</span>
-              <h1>Hola, {{ primerNombre | titlecase }} <span class="saludo-mano">👋</span></h1>
-              <p>Bienvenido a Control 360 DOZZER.</p>
-              <button class="btn-primary ini-menu" (click)="menuCollapsed=false"><span>☰</span> ¿A dónde vamos?</button>
+          <section *ngIf="section==='inicio'" class="ini2">
+            <div class="ini2-hero">
+              <div class="ini2-txt">
+                <span class="ini2-chip">{{ saludoHora }} · {{ fechaHoy }}</span>
+                <h1>Hola, {{ primerNombre | titlecase }}</h1>
+                <p>Todo bajo control, <b>en una sola vuelta.</b></p>
+              </div>
+              <div class="ini2-foto" aria-hidden="true"></div>
+            </div>
               <div class="ini-pend" *ngIf="rqPorAtender || (pendientesBadge - rqPorAtender) > 0 || ((isAdmin || canAuthorize) && (alertasCM.vencidas + alertasCM.proximas) > 0)">
                 <button *ngIf="(isAdmin || canAuthorize) && (alertasCM.vencidas + alertasCM.proximas) > 0" (click)="irA('calibracion'); calFiltro = alertasCM.vencidas ? 'vencida' : 'proxima'"><ico n="gauge"></ico>{{ alertasCM.vencidas ? alertasCM.vencidas + (alertasCM.vencidas === 1 ? ' equipo vencido' : ' equipos vencidos') : '' }}{{ alertasCM.vencidas && alertasCM.proximas ? ' · ' : '' }}{{ alertasCM.proximas ? alertasCM.proximas + ' por vencer' : '' }}</button>
                 <button *ngIf="(pendientesBadge - rqPorAtender) > 0" (click)="irA('solicitudes')"><ico n="shield"></ico>{{ pendientesBadge - rqPorAtender }} {{ (pendientesBadge - rqPorAtender) === 1 ? 'autorización pendiente' : 'autorizaciones pendientes' }}</button>
                 <button *ngIf="rqPorAtender" (click)="irA('requisiciones')"><ico n="lista"></ico>{{ rqPorAtender }} {{ rqPorAtender === 1 ? 'requisición por atender' : 'requisiciones por atender' }}</button>
               </div>
+            <div class="ini2-cards">
+              <button *ngIf="!soloVehiculos" (click)="irA('bienes')">
+                <span class="ini2-ico"><ico n="box"></ico></span><strong>Bienes</strong><small>Equipo, resguardos y movimientos.</small>
+              </button>
+              <button *ngIf="verVehiculos" (click)="irVeh(esAdminFlotaUi ? 'inicio' : 'mio')">
+                <span class="ini2-ico"><ico n="car"></ico></span><strong>Vehículos</strong><small>{{ esAdminFlotaUi ? 'Flota, préstamos y resguardo vehicular.' : 'Tu vehículo y su Pit Stop.' }}</small>
+              </button>
+              <button *ngIf="!soloVehiculos" (click)="irA('documentos')">
+                <span class="ini2-ico"><ico n="file"></ico></span><strong>Documentos</strong><small>Altas, bajas, actas y resguardos.</small>
+              </button>
+              <button *ngIf="(isAdmin || canAuthorize) && !soloVehiculos" (click)="irA('reportes')">
+                <span class="ini2-ico"><ico n="chart"></ico></span><strong>Reportes</strong><small>Resumen por categoría y por sede.</small>
+              </button>
+              <button *ngIf="!soloVehiculos && !(isAdmin || canAuthorize)" (click)="irA('solicitudes')">
+                <span class="ini2-ico"><ico n="shield"></ico></span><strong>Solicitudes</strong><small>Pide altas, bajas y cambios.</small>
+              </button>
             </div>
-            <footer class="bv-pie">CONTROL 360 DOZZER · © {{ anioActual }}</footer>
+            <footer class="ini2-pie">CONTROL 360 DOZZER · © {{ anioActual }}</footer>
           </section>
 
           <section *ngIf="section==='bienes'">
@@ -7211,7 +7225,7 @@ export class ResguardosComponent implements OnChanges {
     :host{display:block;min-height:100vh;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#243247}
     *{box-sizing:border-box}
     .app-shell{min-height:100vh;background:#f4f6fa;display:flex}
-    .sidebar{position:fixed;top:0;left:0;bottom:0;z-index:95;width:270px;max-width:86vw;overflow-y:auto;background:#17263d;color:#fff;display:flex;flex-direction:column;padding:25px 17px;transform:translateX(0);box-shadow:12px 0 40px #0b172840;transition:transform .28s cubic-bezier(.4,0,.2,1),box-shadow .28s}
+    .sidebar{position:fixed;top:0;left:0;bottom:0;z-index:95;width:270px;max-width:86vw;overflow-y:auto;background:#0b1b3a;color:#fff;display:flex;flex-direction:column;padding:25px 17px;transform:translateX(0);box-shadow:12px 0 40px #0b172840;transition:transform .28s cubic-bezier(.4,0,.2,1),box-shadow .28s}
     .sidebar.collapsed{transform:translateX(-100%);box-shadow:none}
     .sidebar-backdrop{position:fixed;top:0;right:0;bottom:0;left:0;inset:0;z-index:94;background:#0f1c2e66;backdrop-filter:blur(2px);animation:fadeIn .2s ease both}
     .sidebar-close{margin-left:auto;align-self:flex-start;width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:#a9b8cc;font-size:24px;line-height:1;cursor:pointer;flex-shrink:0}
@@ -7259,13 +7273,13 @@ export class ResguardosComponent implements OnChanges {
     .user-menu-exit strong{color:#bd4b52!important}
     .side-nav{display:flex;flex-direction:column;gap:4px}
     .nav-grupo{width:100%;border:0;background:transparent;color:#e6ecf4;display:flex;align-items:center;gap:14px;padding:13px 14px;border-radius:10px;text-align:left;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;transition:background .15s}
-    .nav-grupo:hover{background:#22344f}
-    .nav-grupo.actual{background:#22344f;color:#fff}
-    .nav-grupo.nav-solo.actual{box-shadow:inset 3px 0 #5e9be9}
+    .nav-grupo:hover{background:#16294d}
+    .nav-grupo.actual{background:#16294d;color:#fff}
+    .nav-grupo.nav-solo.actual{background:#c2410c;box-shadow:none}
     .nav-flecha{width:17px;height:17px;margin-left:auto;color:#8fa0b6;transition:transform .2s}
     .nav-grupo .nav-badge+.nav-flecha{margin-left:8px}
     .nav-grupo.abierto .nav-flecha{transform:rotate(180deg)}
-    .nav-sub{display:flex;flex-direction:column;margin:2px 0 8px 18px;padding-left:10px;border-left:1px solid #33465f;animation:fadeIn .18s ease both}
+    .nav-sub{display:flex;flex-direction:column;margin:2px 0 8px 18px;padding-left:10px;border-left:1px solid #223a63;animation:fadeIn .18s ease both}
     .nav-sub .nav-item{padding:10px 12px;margin-bottom:2px;font-size:14.5px;gap:12px}
     .nav-sub .nav-icon ico{width:18px;height:18px}
     .nav-pronto{margin-left:auto;font-size:10.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#f2b35c;background:#f28c1e26;border-radius:999px;padding:3px 8px}
@@ -7279,7 +7293,7 @@ export class ResguardosComponent implements OnChanges {
     .side-op-txt small{font-size:11.5px;color:#8fa0b6}
     .side-op.salir{color:#f0a6ab}
     .brand{margin-bottom:20px}
-    .side-perfil{display:flex;align-items:center;gap:12px;padding:12px;margin-bottom:22px;border-radius:12px;background:#22344f;border:1px solid #2f4462}
+    .side-perfil{display:flex;align-items:center;gap:12px;padding:12px;margin-bottom:22px;border-radius:12px;background:#16294d;border:1px solid #223a63}
     .side-perfil-avatar{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#dce8f7,#b9d0ee);color:#1d3a5c;display:grid;place-items:center;font-size:16px;font-weight:800;flex-shrink:0}
     .side-perfil-info{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
     .side-perfil-info strong{font-size:14px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -7785,6 +7799,25 @@ export class ResguardosComponent implements OnChanges {
     @media(max-width:600px){.aviso-app{right:12px;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:auto;max-width:none}}
     /* Inicio (saludo fijo) */
     .bv.ini{position:relative;inset:auto;z-index:auto;cursor:default;min-height:calc(100vh - 150px);min-height:calc(100dvh - 150px);border-radius:24px;padding:40px 20px 70px}
+    .nav-item:hover{background:#16294d!important;color:#fff}
+    .nav-item.active,.nav-item.active:hover{background:#c2410c!important;color:#fff!important;box-shadow:none!important}
+    .ini2{display:flex;flex-direction:column;gap:22px;max-width:1180px;margin:0 auto;padding:4px 0 24px}
+    .ini2-hero{display:flex;min-height:210px;border-radius:20px;overflow:hidden;background:#0b1b3a;animation:fadeUp .5s ease backwards}
+    .ini2-txt{flex:0 0 min(460px,52%);display:flex;flex-direction:column;justify-content:center;gap:10px;padding:30px 36px;box-sizing:border-box}
+    .ini2-chip{font-size:12.5px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#fb923c}
+    .ini2-txt h1{margin:0;font-size:34px;font-weight:800;color:#fff;letter-spacing:-.5px}
+    .ini2-txt p{margin:0;font-size:16px;color:#cbd5e1}.ini2-txt b{color:#fb923c;font-weight:600}
+    .ini2-foto{flex:1;background:#0b1b3a url(/foto-control360.jpg) center 40%/cover no-repeat}
+    .ini2 .ini-pend{justify-content:flex-start;margin-top:0}
+    .ini2-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+    .ini2-cards button{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:22px;background:#fff;border:1px solid #e2e8f0;border-radius:16px;text-align:left;font-family:inherit;cursor:pointer;transition:transform .15s,box-shadow .2s,border-color .2s;animation:fadeUp .5s .1s ease backwards}
+    .ini2-cards button:hover{transform:translateY(-2px);border-color:#fdba74;box-shadow:0 12px 28px #0b1b3a14}
+    .ini2-ico{width:46px;height:46px;border-radius:12px;background:#fff7ed;display:grid;place-items:center}
+    .ini2-ico ico{width:22px;height:22px;color:#c2410c}
+    .ini2-cards strong{font-size:16.5px;color:#0b1b3a}
+    .ini2-cards small{font-size:13.5px;line-height:1.45;color:#475569}
+    .ini2-pie{text-align:center;font-size:11.5px;font-weight:600;letter-spacing:2.2px;color:#94a3b8;margin-top:8px}
+    @media (max-width:700px){.ini2-hero{flex-direction:column-reverse}.ini2-foto{flex:0 0 130px}.ini2-txt{flex:none;padding:22px 22px 24px}.ini2-txt h1{font-size:28px}.ini2-cards{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.ini2-cards button{padding:16px}}
     .ini-menu{margin-top:30px;display:inline-flex;align-items:center;gap:10px;font-size:16px!important;padding:14px 26px!important;border-radius:999px!important;animation:fadeUp .6s .34s ease backwards;box-shadow:0 10px 24px #244c7833}
     .ini-menu span{font-size:18px}
     .ini-pend{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:18px;animation:fadeUp .6s .42s ease backwards}
@@ -9249,7 +9282,9 @@ export class ResguardosComponent implements OnChanges {
 
     /* ---------- LOGIN ---------- */
     .lg-screen{min-height:100vh;min-height:100dvh;background:#fff;display:flex}
-    .lg-foto{flex:0 0 56%;display:flex;align-items:flex-end;background:#0b1b3a url(/banner-control360.jpg) 78% center/cover no-repeat}
+    .lg-foto{flex:0 0 56%;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:32px;box-sizing:border-box;background:#0b1b3a}
+    .lg-foto::before{content:"";position:absolute;inset:-40px;background:url(/banner-control360.jpg) center/cover no-repeat;filter:blur(28px) brightness(.45)}
+    .lg-banner{position:relative;display:block;width:100%;height:auto;max-height:100%;object-fit:contain;border-radius:16px;box-shadow:0 24px 60px #00000080;animation:fadeUp .6s ease backwards}
     .lg-placa{margin:0 40px 40px;padding:26px 30px;background:#0b1b3aeb;border-radius:18px;display:flex;flex-direction:column;gap:14px;max-width:520px;animation:fadeUp .6s ease backwards}
     .lg-placa img{height:52px;width:auto;align-self:flex-start}
     .lg-placa p{margin:0;font-size:18px;line-height:1.5;color:#e2e8f0}.lg-placa b{color:#fb923c;font-weight:600}
@@ -9311,7 +9346,7 @@ export class ResguardosComponent implements OnChanges {
     .lg-footer{margin-top:36px;padding-top:26px;border-top:1px solid #edf0f4;text-align:center}
     .lg-footer p{margin:0 0 8px;font-size:12.5px;font-weight:600;letter-spacing:2.2px;color:#8a95a6}
     .lg-footer b{color:#1f2937;font-weight:800}
-    @media (max-width:860px){.lg-screen{flex-direction:column}.lg-foto{flex:0 0 210px;background-size:auto 380px;background-position:94% 28%}.lg-placa{margin:0 16px 16px;padding:14px 18px;gap:6px}.lg-placa img{height:36px}.lg-placa p{font-size:14.5px}.lg-chips{display:none}.lg-lado{padding:28px 20px 32px;align-items:flex-start}.lg-logo-img{display:none}.lg-titles h1{font-size:24px}}
+    @media (max-width:860px){.lg-screen{flex-direction:column}.lg-foto{flex:none;padding:14px}.lg-banner{border-radius:12px;box-shadow:0 10px 26px #00000066}.lg-placa{margin:0 16px 16px;padding:14px 18px;gap:6px}.lg-placa img{height:36px}.lg-placa p{font-size:14.5px}.lg-chips{display:none}.lg-lado{padding:28px 20px 32px;align-items:flex-start}.lg-logo-img{display:none}.lg-titles h1{font-size:24px}}
     @keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
     @keyframes spin{to{transform:rotate(360deg)}}
     @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
