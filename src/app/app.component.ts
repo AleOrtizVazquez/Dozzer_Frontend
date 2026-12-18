@@ -3713,23 +3713,34 @@ export class ResguardosComponent implements OnChanges {
 
       <!-- LOGIN -->
       <section class="lg-screen" *ngIf="!logged">
+        <aside class="lg-foto">
+          <div class="lg-placa">
+            <img src="logo-control360-h-blanco.png" alt="Control 360 DOZZER">
+            <p>Todo bajo control, <b>en una sola vuelta.</b></p>
+            <div class="lg-chips"><span>Bienes</span><span>Vehículos</span><span>Inventarios</span><span>Documentos</span></div>
+          </div>
+        </aside>
+        <div class="lg-lado">
         <form class="lg-card" (ngSubmit)="doLogin()" autocomplete="on">
 
           <img class="lg-logo-img" src="logo-control360.png" alt="Control 360 DOZZER">
 
-          <div class="lg-titles">
-            <p class="lg-lema">Todo bajo control, <b>en una sola vuelta</b></p>
+          <div class="lg-titles" *ngIf="!modoRecuperar">
+            <h1>Inicia sesión</h1>
+            <p>Entra con tu correo de DOZZER.</p>
           </div>
 
           <ng-container *ngIf="!modoRecuperar">
+          <label class="lg-label" for="lg-correo">Correo electrónico</label>
           <div class="lg-field" [class.invalid]="error">
-            <input id="lg-correo" name="correo" [(ngModel)]="login.correo" type="email" placeholder="CORREO ELECTRÓNICO"
+            <input id="lg-correo" name="correo" [(ngModel)]="login.correo" type="email" placeholder="nombre@dozzer.mx"
                    aria-label="Correo electrónico" autocomplete="username" (input)="error=''">
           </div>
 
+          <label class="lg-label" for="lg-pass">Contraseña</label>
           <div class="lg-field" [class.invalid]="error">
             <input id="lg-pass" name="password" [(ngModel)]="login.password" [type]="verPasswordLogin ? 'text' : 'password'"
-                   placeholder="CONTRASEÑA" aria-label="Contraseña" autocomplete="current-password" (input)="error=''">
+                   placeholder="Tu contraseña" aria-label="Contraseña" autocomplete="current-password" (input)="error=''">
             <button type="button" class="lg-eye" (click)="verPasswordLogin = !verPasswordLogin" [title]="verPasswordLogin ? 'Ocultar contraseña' : 'Mostrar contraseña'">
               <svg *ngIf="!verPasswordLogin" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>
               <svg *ngIf="verPasswordLogin" viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>
@@ -3743,7 +3754,7 @@ export class ResguardosComponent implements OnChanges {
 
           <button type="submit" class="lg-submit" [disabled]="loading">
             <span class="mini-ring light" *ngIf="loading"></span>
-            {{ loading ? 'ENTRANDO…' : 'ENTRAR' }}
+            {{ loading ? 'Entrando…' : 'Entrar' }}
           </button>
           <div class="login-lento" *ngIf="loginLento">
             <div class="ll-caja">
@@ -3813,6 +3824,7 @@ export class ResguardosComponent implements OnChanges {
           <footer class="lg-footer">
             <p>CONTROL 360 DOZZER • © {{ anioActual }}</p>          </footer>
         </form>
+        </div>
       </section>
 
       <!-- CAMBIO OBLIGATORIO DE CONTRASEÑA (PRIMER INICIO DE SESIÓN) -->
@@ -9236,27 +9248,34 @@ export class ResguardosComponent implements OnChanges {
     @media(max-width:700px){.welcome{min-height:calc(100vh - 120px)}.welcome h1{font-size:29px}.welcome-inner p{font-size:15.5px}}
 
     /* ---------- LOGIN ---------- */
-    .lg-screen{min-height:100vh;background:#fff;display:flex;justify-content:center;padding:48px 16px 32px}
-    .lg-card{width:min(440px,100%);display:flex;flex-direction:column;align-items:stretch;animation:fadeUp .5s ease backwards}
-    .lg-logo-img{display:block;width:min(340px,86%);height:auto;margin:24px auto 44px}
-    .lg-titles{text-align:center;margin-bottom:40px}
-    .lg-titles h1{margin:0 0 12px;font-size:23px;font-weight:800;letter-spacing:6px;color:#111827;padding-left:6px}
-    .lg-titles p{margin:0;font-size:14.5px;font-weight:700;letter-spacing:5px;color:#5f6f86;padding-left:5px}
+    .lg-screen{min-height:100vh;min-height:100dvh;background:#fff;display:flex}
+    .lg-foto{flex:0 0 56%;display:flex;align-items:flex-end;background:#0b1b3a url(/banner-control360.jpg) 78% center/cover no-repeat}
+    .lg-placa{margin:0 40px 40px;padding:26px 30px;background:#0b1b3aeb;border-radius:18px;display:flex;flex-direction:column;gap:14px;max-width:520px;animation:fadeUp .6s ease backwards}
+    .lg-placa img{height:52px;width:auto;align-self:flex-start}
+    .lg-placa p{margin:0;font-size:18px;line-height:1.5;color:#e2e8f0}.lg-placa b{color:#fb923c;font-weight:600}
+    .lg-chips{display:flex;gap:10px;flex-wrap:wrap}.lg-chips span{padding:6px 12px;border:1px solid #ffffff40;border-radius:999px;font-size:13px;color:#fff}
+    .lg-lado{flex:1;min-width:0;display:flex;justify-content:center;align-items:center;padding:48px 32px}
+    .lg-card{width:min(420px,100%);display:flex;flex-direction:column;align-items:stretch;animation:fadeUp .5s ease backwards}
+    .lg-logo-img{display:block;width:220px;max-width:70%;height:auto;margin:0 0 30px}
+    .lg-titles{margin-bottom:26px}
+    .lg-titles h1{margin:0 0 6px;font-size:28px;font-weight:700;color:#0b1b3a}
+    .lg-titles p{margin:0;font-size:15px;color:#475569}
+    .lg-label{display:block;font-size:13px;font-weight:600;color:#334155;margin:0 0 6px}
     .lg-field{position:relative;margin-bottom:18px}
-    .lg-field input{width:100%;height:56px;padding:0 52px 0 22px;border:1.5px solid #dfe3ec;border-radius:14px;background:#f8fafc;font-family:"SFMono-Regular",Consolas,"Courier New",monospace;font-size:16.5px;letter-spacing:1px;color:#111827;transition:border-color .2s,box-shadow .2s,background .2s}
-    .lg-field input::placeholder{color:#9aa3af;font-weight:700;letter-spacing:2px}
-    .lg-field input:focus{outline:none;border-color:#111827;background:#fff;box-shadow:0 0 0 4px #11182714}
+    .lg-field input{width:100%;height:50px;padding:0 52px 0 16px;border:1.5px solid #cbd5e1;border-radius:10px;background:#fff;font-family:inherit;font-size:15.5px;letter-spacing:0;color:#111827;transition:border-color .2s,box-shadow .2s,background .2s}
+    .lg-field input::placeholder{color:#94a3b8;font-weight:400;letter-spacing:0}
+    .lg-field input:focus{outline:none;border-color:#0b1b3a;background:#fff;box-shadow:0 0 0 4px #0b1b3a14}
     .lg-field.invalid input{border-color:#e2a1a6}
     .lg-eye{position:absolute;right:9px;top:50%;transform:translateY(-50%);width:38px;height:38px;border:0;background:transparent;border-radius:10px;display:grid;place-items:center;cursor:pointer}
     .lg-eye:hover{background:#eef1f5}
     .lg-eye svg{width:18px;height:18px;fill:none;stroke:#7a8494;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
     .lg-error{display:flex;gap:9px;align-items:flex-start;background:#fdf0f1;color:#b4404a;border:1px solid #f5d3d6;border-radius:12px;padding:11px 14px;font-size:14.5px;line-height:1.45;margin:-2px 0 16px;animation:fadeUp .25s ease backwards}
     .lg-error svg{width:16px;height:16px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-    .lg-submit{height:56px;margin-top:6px;border:0;border-radius:14px;background:#111827;color:#fff;font-family:inherit;font-size:16.5px;font-weight:800;letter-spacing:4px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:background .2s,transform .15s,box-shadow .2s}
-    .lg-submit:hover:not(:disabled){background:#1f2a3d;transform:translateY(-1px);box-shadow:0 10px 24px #11182733}
+    .lg-submit{height:52px;margin-top:6px;border:0;border-radius:10px;background:#c2410c;color:#fff;font-family:inherit;font-size:16px;font-weight:700;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:background .2s,transform .15s,box-shadow .2s}
+    .lg-submit:hover:not(:disabled){background:#9a3412;transform:translateY(-1px);box-shadow:0 10px 24px #c2410c40}
     .lg-submit:disabled{opacity:.6;cursor:not-allowed}
-    .lg-forgot{align-self:center;margin-top:26px;border:0;background:transparent;font-family:inherit;font-size:15.5px;color:#5f6f86;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
-    .lg-forgot:hover{color:#111827}
+    .lg-forgot{align-self:center;margin-top:22px;border:0;background:transparent;font-family:inherit;font-size:15px;color:#c2410c;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+    .lg-forgot:hover{color:#9a3412}
     .lg-recover{text-align:center;margin:-12px 0 24px}
     .lg-recover h2,.lg-sent h2{margin:0 0 10px;font-size:19px;color:#111827}
     .lg-recover p,.lg-sent p{margin:0;font-size:15px;line-height:1.6;color:#5f6f86}
@@ -9292,7 +9311,7 @@ export class ResguardosComponent implements OnChanges {
     .lg-footer{margin-top:36px;padding-top:26px;border-top:1px solid #edf0f4;text-align:center}
     .lg-footer p{margin:0 0 8px;font-size:12.5px;font-weight:600;letter-spacing:2.2px;color:#8a95a6}
     .lg-footer b{color:#1f2937;font-weight:800}
-    @media (max-width:480px){.lg-screen{padding-top:24px}.lg-logo-img{margin:20px auto 34px}.lg-titles h1{letter-spacing:5px}.lg-titles p{letter-spacing:3.5px}}
+    @media (max-width:860px){.lg-screen{flex-direction:column}.lg-foto{flex:0 0 210px;background-size:auto 380px;background-position:94% 28%}.lg-placa{margin:0 16px 16px;padding:14px 18px;gap:6px}.lg-placa img{height:36px}.lg-placa p{font-size:14.5px}.lg-chips{display:none}.lg-lado{padding:28px 20px 32px;align-items:flex-start}.lg-logo-img{display:none}.lg-titles h1{font-size:24px}}
     @keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
     @keyframes spin{to{transform:rotate(360deg)}}
     @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -19730,7 +19749,7 @@ export class AppComponent {
     BAJA: { titulo: 'BAJA', clave: 'FA-04-02-04', emision: '01 DE JUNIO DEL 2026', revision: '0' },
     TRANSFERENCIA: { titulo: 'TRANSFERENCIA DE BIENES', clave: 'FA-04-02-05', emision: '01 DE JUNIO DEL 2026', revision: '0' },
     RESGUARDO: { titulo: 'RESGUARDO DE INVENTARIOS', clave: 'FA-04-02-02', revision: '2' },
-    RESGUARDO_VEHICULAR: { titulo: 'RESGUARDO VEHICULAR DOZZER', clave: '', revision: '0' }
+    RESGUARDO_VEHICULAR: { titulo: 'CARTA RESPONSIVA DE RESGUARDO DE VEHÍCULO AUTOMOTOR', clave: 'FA-04-02-06', emision: '01 DE JUNIO DEL 2026', revision: '0' }
   };
 
   // Encabezado como en los formatos en papel: logo | razón social y nombre del formato | clave, emisión y revisión.
@@ -19750,8 +19769,14 @@ export class AppComponent {
     doc.text('DOZZER CONSTRUCCIÓN Y ASESORÍA S.A. DE C.V.', cx, Y + 7.5, { align: 'center' });
     doc.setFontSize(c.titulo.length > 14 ? 13 : 17); doc.setTextColor(23, 38, 61);
     while (doc.getTextWidth(c.titulo) > W - WL - WR - 6 && doc.getFontSize() > 9) doc.setFontSize(doc.getFontSize() - 0.5);
-    doc.text(c.titulo, cx, Y + 16, { align: 'center' });
-    doc.setDrawColor(...acento); doc.setLineWidth(0.9); doc.line(cx - 12, Y + 19.2, cx + 12, Y + 19.2);
+    const lineasTitulo: string[] = doc.getTextWidth(c.titulo) > W - WL - WR - 6 ? doc.splitTextToSize(c.titulo, W - WL - WR - 6) : [c.titulo];
+    if (lineasTitulo.length > 1) {
+      doc.text(lineasTitulo.slice(0, 2), cx, Y + 13.2, { align: 'center', lineHeightFactor: 1.15 });
+      doc.setDrawColor(...acento); doc.setLineWidth(0.9); doc.line(cx - 12, Y + 20.6, cx + 12, Y + 20.6);
+    } else {
+      doc.text(c.titulo, cx, Y + 16, { align: 'center' });
+      doc.setDrawColor(...acento); doc.setLineWidth(0.9); doc.line(cx - 12, Y + 19.2, cx + 12, Y + 19.2);
+    }
     const filas: [string, string][] = [['CLAVE', c.clave], ['FECHA DE EMISIÓN', c.emision || ''], ['NO. DE REVISIÓN', c.revision]]
       .filter(f => f[1]) as [string, string][];
     const rh = H / filas.length;
@@ -19927,125 +19952,209 @@ export class AppComponent {
     return doc.output('blob');
   }
 
-  // Resguardo vehicular: mismo estilo que el resguardo de bienes. Una tarjeta por vehículo y tres firmas
-  // (resguardante, Jefe de Recursos Materiales y quien lo registra).
+  // Resguardo vehicular: Carta responsiva de resguardo de vehículo automotor (FA-04-02-06), igual que el
+  // formato en Word "RESGUARDO VEHICULAR DOZZER". Una carta por vehículo; los datos que DOZZER conoce ya van llenos.
   private async crearPdfResguardoVehicular(d: any): Promise<Blob> {
     type RGB = [number, number, number];
-    const NAVY: RGB = [23, 38, 61], AZUL: RGB = [36, 76, 120], GRIS: RGB = [110, 120, 135];
-    const CLARO: RGB = [244, 246, 250], LINEA: RGB = [214, 220, 229], ACENTO: RGB = [106, 79, 179];
+    const NEGRO: RGB = [20, 20, 20], GRIS: RGB = [110, 120, 135], LINEA: RGB = [150, 150, 150], ACENTO: RGB = [23, 38, 61];
     const doc = new jsPDF({ unit: 'mm', format: 'letter', compress: true });
-    const X = 20, W = 176, R = X + W, LIMITE = 252;
+    const X = 25, W = 166, R = X + W, LIMITE = 255, TOPE = 46;
     const per = d.persona || {};
-    const filas: any[] = d.filas || [];
-    const ajustar = (t: any, ancho: number) => this.ajustarTexto(doc, String(t ?? ''), ancho);
-    const seccion = (titulo: string, y: number) => {
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(...AZUL);
-      doc.text(titulo, X, y);
-    };
+    const filas: any[] = (d.filas && d.filas.length) ? d.filas : [{}];
     const logo = await this.cargarLogo();
-    const encabezado = (completo: boolean) => {
-      this.encabezadoCalidad(doc, logo, 'RESGUARDO_VEHICULAR', ACENTO);
-      if (!completo) {
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
-        doc.text('RESGUARDANTE: ' + String(per.nombre || '').toUpperCase(), X, 40.5);
+    let dibujo: string | null = null;
+    try {
+      const resp = await fetch('resguardo-vehicular-observaciones.png');
+      if (resp.ok) {
+        const blob = await resp.blob();
+        dibujo = await new Promise<string>((ok, mal) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result)); fr.onerror = mal; fr.readAsDataURL(blob); });
       }
-    };
+    } catch { dibujo = null; }
+    const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const m = String(d.fecha || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+    const hoy = new Date();
+    const dia = m ? m[1] : String(hoy.getDate()), mes = MESES[(m ? Number(m[2]) : hoy.getMonth() + 1) - 1] || '', anio = m ? m[3] : String(hoy.getFullYear());
+    const tc = (t: any) => String(t ?? '').toLowerCase().replace(/(^|\s)\S/g, s => s.toUpperCase());
 
-    // Página 1: datos generales y del responsable
-    encabezado(true);
-    const cajas: [string, string][] = [['SEDE', d.sede || '—'], ['FOLIO', d.folio || '—'], ['FECHA DEL RESGUARDO', d.fecha || '—']];
-    const anchosCaja = [62, 46, 64];
-    let x = X;
-    cajas.forEach(([l, v], i) => {
-      doc.setFillColor(...CLARO); doc.roundedRect(x, 40, anchosCaja[i], 15, 2, 2, 'F');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(...GRIS); doc.text(l, x + 4, 45.5);
-      doc.setFontSize(11); doc.setTextColor(...NAVY); doc.text(ajustar(v, anchosCaja[i] - 8), x + 4, 51.5);
-      x += anchosCaja[i] + 2;
-    });
-    seccion('DATOS DEL RESPONSABLE', 64);
-    const datos: [string, string][] = [
-      ['Número del empleado', per.numeroEmpleado || '—'], ['Nombre del empleado', per.nombre || '—'],
-      ['Área', per.area || '—'], ['Cargo o puesto', per.puesto || '—']
-    ];
-    datos.forEach(([l, v], i) => {
-      const cx = X + (i % 2) * 89, cy = 71 + Math.floor(i / 2) * 12;
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(6.8); doc.setTextColor(...GRIS); doc.text(l.toUpperCase(), cx, cy);
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...NAVY); doc.text(ajustar(v, 86), cx, cy + 5);
-    });
+    let y = 0;
+    const nuevaHoja = () => { doc.addPage(); this.encabezadoCalidad(doc, logo, 'RESGUARDO_VEHICULAR', ACENTO); y = TOPE; };
+    const espacio = (alto: number) => { if (y + alto > LIMITE) nuevaHoja(); };
 
-    // Una tarjeta por vehículo
-    seccion('VEHÍCULOS BAJO RESGUARDO (' + filas.length + ')', 100);
-    let y = 104;
-    const ALTO = 31;
-    filas.forEach((f, n) => {
-      if (y + ALTO > LIMITE) { doc.addPage(); encabezado(false); y = 44; }
-      doc.setFillColor(...CLARO); doc.roundedRect(X, y, W, ALTO, 2, 2, 'F');
-      doc.setFillColor(...NAVY); doc.roundedRect(X, y, W, 8, 2, 2, 'F'); doc.rect(X, y + 4, W, 4, 'F');
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(255, 255, 255);
-      const titulo = (n + 1) + '.  ' + [f.vehiculo, f.anio, f.color].filter((t: any) => t).join(' · ').toUpperCase();
-      doc.text(ajustar(titulo, W - 60), X + 4, y + 5.4);
-      doc.text('PLACAS ' + String(f.placas || '—').toUpperCase(), R - 4, y + 5.4, { align: 'right' });
-      const campos: [string, any][] = [
-        ['No. de serie', f.numeroSerie], ['Tarjeta de circulación', f.tarjeta], ['No. económico', f.numeroEconomico],
-        ['Kilometraje', f.km != null && f.km !== '' ? Number(f.km).toLocaleString('es-MX') + ' km' : ''],
-        ['Póliza de seguro', f.poliza], ['Aseguradora', f.aseguradora], ['Vigencia de la póliza', f.vigencia], ['Sede', f.sede]
-      ];
-      campos.forEach(([l, v], i) => {
-        const cx = X + 4 + (i % 4) * 43, cy = y + 13.5 + Math.floor(i / 4) * 10;
-        doc.setFont('helvetica', 'bold'); doc.setFontSize(6.2); doc.setTextColor(...GRIS); doc.text(l.toUpperCase(), cx, cy);
-        doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...NAVY); doc.text(ajustar(v || '—', 40), cx, cy + 4.2);
+    // Párrafo con partes en negrita ([texto, negrita]); un valor de DOZZER va en negrita y subrayado ([texto, 'dato']).
+    type Parte = [string, boolean | 'dato'];
+    const parrafo = (partes: Parte[], o: { x?: number; ancho?: number; tam?: number; justificar?: boolean; despues?: number } = {}) => {
+      const x0 = o.x ?? X, ancho = o.ancho ?? (R - x0), tam = o.tam ?? 10.5, alto = tam * 0.5;
+      doc.setFontSize(tam);
+      const palabras: { t: string; b: boolean; dato: boolean; w: number }[] = [];
+      partes.forEach(([t, b]) => String(t).split(/(\s+)/).filter(s => s.length).forEach(s => {
+        if (/^\s+$/.test(s)) { palabras.push({ t: ' ', b: false, dato: false, w: 0 }); return; }
+        doc.setFont('helvetica', b ? 'bold' : 'normal');
+        palabras.push({ t: s, b: !!b, dato: b === 'dato', w: doc.getTextWidth(s) });
+      }));
+      doc.setFont('helvetica', 'normal'); const esp = doc.getTextWidth(' ');
+      const lineas: typeof palabras[] = []; let actual: typeof palabras = [], usado = 0;
+      palabras.forEach(p => {
+        if (p.t === ' ') { if (actual.length) actual.push(p); return; }
+        const extra = (actual.length && actual[actual.length - 1].t === ' ' ? esp : 0) + p.w;
+        if (actual.length && usado + extra > ancho) {
+          while (actual.length && actual[actual.length - 1].t === ' ') actual.pop();
+          lineas.push(actual); actual = [p]; usado = p.w;
+        } else { actual.push(p); usado += extra; }
       });
-      y += ALTO + 4;
-    });
-
-    const firma = d.firma || null;
-    if (d.requiereNuevaFirma && !firma) {
-      doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(189, 75, 82);
-      doc.text('Los vehículos cambiaron después de firmarse: este resguardo requiere firmarse de nuevo.', X, y); y += 5;
-    }
-
-    // Tres firmas (si no caben, van en una hoja nueva)
-    if (y + 50 > LIMITE + 8) { doc.addPage(); encabezado(false); y = 44; }
-    y += 2;
-    seccion('FIRMAS', y);
-    const espacioFirma = (fx: number, fy: number, w: number, nombre: string, rol: string, imagen?: string) => {
-      if (imagen) {
-        try { doc.addImage(imagen, 'PNG', fx + 6, fy, w - 12, Math.min(22, (w - 12) * 220 / 600)); } catch { /* firma ilegible */ }
-      } else {
-        doc.setDrawColor(...LINEA); doc.setLineWidth(0.3);
-        (doc as any).setLineDashPattern([1.2, 1.2], 0);
-        doc.roundedRect(fx + 3, fy, w - 6, 22, 2, 2);
-        (doc as any).setLineDashPattern([], 0);
-        doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(170, 178, 190);
-        doc.text('Espacio para firma', fx + w / 2, fy + 12, { align: 'center' });
-      }
-      doc.setDrawColor(...NAVY); doc.setLineWidth(0.35);
-      doc.line(fx + 3, fy + 26, fx + w - 3, fy + 26);
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(7.5); doc.setTextColor(...NAVY);
-      doc.text(ajustar(String(nombre || '').toUpperCase(), w - 4), fx + w / 2, fy + 30.5, { align: 'center' });
-      doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
-      doc.text(rol, fx + w / 2, fy + 34.5, { align: 'center' });
+      while (actual.length && actual[actual.length - 1].t === ' ') actual.pop();
+      if (actual.length) lineas.push(actual);
+      lineas.forEach((ln, i) => {
+        espacio(alto);
+        const visibles = ln.filter(p => p.t !== ' ');
+        const huecos = ln.filter(p => p.t === ' ').length;
+        const anchoTxt = visibles.reduce((s, p) => s + p.w, 0);
+        const sep = o.justificar && i < lineas.length - 1 && huecos ? (ancho - anchoTxt) / huecos : esp;
+        let cx = x0;
+        doc.setTextColor(...NEGRO);
+        ln.forEach(p => {
+          if (p.t === ' ') { cx += sep; return; }
+          doc.setFont('helvetica', p.b ? 'bold' : 'normal'); doc.setFontSize(tam);
+          doc.text(p.t, cx, y);
+          if (p.dato) { doc.setDrawColor(...NEGRO); doc.setLineWidth(0.2); doc.line(cx, y + 0.8, cx + p.w, y + 0.8); }
+          cx += p.w;
+        });
+        y += alto + 0.6;
+      });
+      y += o.despues ?? 4;
     };
-    const wf = 58;
-    espacioFirma(X, y + 5, wf, per.nombre || '', 'Firma del resguardante', firma?.resguardante);
-    espacioFirma(X + wf + 1, y + 5, wf, d.recursosNombre || 'Juan Carlos Zuno Muñiz', String(d.recursosCargo || 'Jefe de Recursos Materiales'), firma?.recursos);
-    espacioFirma(X + 2 * (wf + 1), y + 5, wf, firma?.responsableNombre || '', 'Registra', firma?.responsable);
-    if (firma?.fecha) {
-      doc.setFont('helvetica', 'italic'); doc.setFontSize(7); doc.setTextColor(...GRIS);
-      doc.text((firma.papel ? 'Firmado en papel · registrado en DOZZER el ' : 'Firmado en DOZZER el ') + firma.fecha, X + W / 2, y + 47, { align: 'center' });
-    }
+    const dato = (v: any, vacio = '______________'): Parte => {
+      const t = String(v ?? '').trim();
+      return t ? [t, 'dato'] : [vacio, false];
+    };
+    const vineta = (partes: Parte[], despues = 1) => {
+      espacio(6);
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); doc.setTextColor(...NEGRO);
+      doc.text('•', X + 5, y);
+      parrafo(partes, { x: X + 11, despues });
+    };
+    const titulo = (t: string, centrado = false, despues = 5) => {
+      espacio(10);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(centrado ? 11.5 : 10.5); doc.setTextColor(...NEGRO);
+      doc.text(t, centrado ? X + W / 2 : X, y, centrado ? { align: 'center' } : undefined);
+      y += despues;
+    };
+
+    filas.forEach((f, n) => {
+      if (n === 0) { this.encabezadoCalidad(doc, logo, 'RESGUARDO_VEHICULAR', ACENTO); y = TOPE + 4; } else { nuevaHoja(); y += 4; }
+      const palabrasVeh = String(f.vehiculo || '').trim().split(/\s+/);
+      const marca = f.marca || palabrasVeh[0] || '', modelo = f.modelo || palabrasVeh.slice(1).join(' ');
+      const km = f.km != null && f.km !== '' ? Number(f.km).toLocaleString('es-MX') : '';
+      const ciudad = tc(f.sede || d.sede || '');
+
+      titulo('CARTA RESPONSIVA DE RESGUARDO DE VEHÍCULO AUTOMOTOR', true, 10);
+      parrafo([['En la ciudad de ', false], dato(ciudad, '__________________'), [', a ', false], dato(dia, '___'), [' de ', false], dato(mes, '__________'), [' de ', false], dato(anio, '20__'), ['.', false]], { x: X + 40, despues: 6 });
+      parrafo([['El/La suscrito(a) ', false], ['C. ', true], dato(String(per.nombre || '').toUpperCase(), '___________________________________'),
+        [', de nacionalidad ____________, con domicilio en ______________________________________________ número _________, interior ______, Colonia ______________________________________________, C.P. __________, en el municipio/delegación de ___________________________________________; identificándome con credencial para votar con fotografía expedida por el Instituto Nacional Electoral, con clave de elector _______________________________, por medio de la presente:', false]], { justificar: true, despues: 6 });
+      titulo('MANIFIESTO', false, 7);
+      parrafo([['Que asumo ', false], ['bajo mi estricta responsabilidad', true], [' la guarda, custodia y buen uso del vehículo automotor que se describe a continuación:', false]], { justificar: true, despues: 5 });
+      vineta([['Marca: ', true], dato(marca, '__________________________________')]);
+      vineta([['Modelo: ', true], dato([modelo, f.anio].filter((t: any) => t).join(' '), '_________________________________')]);
+      vineta([['Color: ', true], dato(f.color, '___________________________________')]);
+      vineta([['Número de serie: ', true], dato(f.numeroSerie, '__________________________')]);
+      vineta([['Placas de circulación: ', true], dato(f.placas, '______________________'), [' del Estado de ____________________', false]]);
+      if (f.numeroEconomico) vineta([['Número económico: ', true], dato(f.numeroEconomico)]);
+      vineta([['Accesorios incluidos', true], [' (llanta de refacción, gato, llave de cruz, señalética, etc.):', false]], 0);
+      espacio(16);
+      doc.setDrawColor(...NEGRO); doc.setLineWidth(0.25);
+      doc.line(X + 11, y + 4, R, y + 4); doc.line(X + 11, y + 11, R, y + 11);
+      y += 19;
+      parrafo([['Declaro que recibo el vehículo con ', false], km ? [km, 'dato'] : ['______________', true], [' kilómetros recorridos', true], [', en ', false], ['óptimas condiciones de funcionamiento', true],
+        [', con todos sus accesorios y apto para su operación segura. Me comprometo a utilizarlo ', false], ['exclusivamente para las actividades propias y autorizadas por la empresa', true],
+        [', así como a mantenerlo en condiciones adecuadas, presentándolo puntualmente a los ', false], ['servicios de mantenimiento programados', true], ['.', false]], { justificar: true, despues: 6 });
+
+      parrafo([['En caso de ', false], ['robo, daño o siniestro', true], [', me obligo a:', false]], { despues: 4 });
+      vineta([['Notificar ', false], ['de inmediato', true], [' a la compañía aseguradora.', false]]);
+      vineta([['Informar al ', false], ['área de Recursos Materiales', true], [' de la empresa.', false]]);
+      vineta([['Levantar el acta correspondiente ante la autoridad competente.', false]]);
+      vineta([['Reportar el número de siniestro y realizar todos los trámites necesarios.', false]], 6);
+      parrafo([['Asumo la ', false], ['responsabilidad física y legal', true], [' del vehículo y de las consecuencias administrativas, civiles, penales o mercantiles derivadas de su uso indebido. Asimismo, me comprometo a cubrir el ', false], ['deducible del seguro', true], [' cuando el siniestro me sea imputable.', false]], { justificar: true, despues: 6 });
+      parrafo([['Me obligo a operar el vehículo con ', false], ['estricta precaución', true], [', respetando los ', false], ['límites de velocidad', true], [' y los ', false], ['reglamentos de tránsito municipales, estatales y federales', true], [' vigentes.', false]], { justificar: true, despues: 6 });
+      parrafo([['Declaro contar con ', false], ['licencia de conducir tipo', true], [' __________, número ________________________, con fecha de vencimiento ______________________.', false]], { justificar: true, despues: 6 });
+      parrafo([['Recibo la ', false], ['tarjeta de circulación número', true], [' ', false], dato(f.tarjeta, '_____________________________'), [', comprometiéndome a su uso adecuado; en caso de extravío, será mi responsabilidad cubrir el costo de reposición.', false]], { justificar: true, despues: 7 });
+
+      titulo('OBLIGACIONES DE CONTROL Y SEGUIMIENTO', false, 7);
+      parrafo([['Acepto que los días ______________________ de cada semana se realizará una revisión del vehículo asignado, verificando:', false]], { justificar: true, despues: 5 });
+      titulo('1. Niveles de fluidos', false, 5);
+      ['Aceite de motor', 'Líquido de transmisión', 'Líquido de dirección', 'Líquido de frenos', 'Anticongelante en radiador', 'Presión de neumáticos']
+        .forEach((t, i, a) => vineta([[t, false]], i === a.length - 1 ? 6 : 0.4));
+      titulo('2. Sistema de iluminación', false, 5);
+      ['Luces de freno', 'Luces cortas “cuartos” (delanteras y traseras)', 'Iluminación del tablero', 'Luces largas (altas y bajas)', 'Direccionales e intermitentes', 'Luz de reversa']
+        .forEach((t, i, a) => vineta([[t, false]], i === a.length - 1 ? 7 : 0.4));
+
+      // Inventario del vehículo (tabla de 14 renglones)
+      const izq = ['Luces delanteras', 'Luces traseras', 'Luz stop', 'Antena de radio', '2 limpia parabrisas', 'Espejo lateral derecho', 'Espejo lateral Izquierdo', 'Vidrios laterales', 'Parabrisas y medallón', '4 tapones de llantas', 'Tapón de gasolina', 'Carrocería sin golpes', 'Placas delantera y trasera'];
+      const der = ['Radio', 'Bocinas', 'Encendedor', 'Espejo retrovisor', 'Ceniceros', 'Cinturones', 'Manijas de vidrios', 'Pisos de goma', 'Tapetes', 'Funda de asientos', 'Jaladera de puertas', 'Sujetador de manos', 'Guantera'];
+      const RH = 6, anchos = [50, 15.5, 17.5, 50, 15.5, 17.5];
+      espacio(12 + RH * 14);
+      titulo('INVENTARIO DEL VEHÍCULO', false, 5);
+      const tx = X - 4, filasTabla = [['Puntos de Revisión', 'Si', 'No', 'Puntos de Revisión', 'Si', 'No'], ...izq.map((t, i) => [t, '', '', der[i], '', ''])];
+      filasTabla.forEach((celdas, i) => {
+        let cx = tx;
+        celdas.forEach((c, j) => {
+          if (i === 0) { doc.setFillColor(191, 191, 191); doc.rect(cx, y, anchos[j], RH, 'F'); }
+          doc.setDrawColor(...LINEA); doc.setLineWidth(0.25); doc.rect(cx, y, anchos[j], RH);
+          doc.setFont('helvetica', i === 0 ? 'bold' : 'normal'); doc.setFontSize(9.5); doc.setTextColor(...NEGRO);
+          if (c) doc.text(c, i === 0 ? cx + anchos[j] / 2 : cx + 1.5, y + 4.2, i === 0 ? { align: 'center' } : undefined);
+          cx += anchos[j];
+        });
+        y += RH;
+      });
+
+      // Observaciones de orden general y estado, y firma
+      nuevaHoja();
+      if (dibujo) {
+        const dw = W + 10, dh = dw * 174 / 620;
+        try { doc.addImage(dibujo, 'PNG', X - 5, y, dw, dh, 'dibujo-vehiculo', 'FAST'); } catch { /* sin dibujo */ }
+        y += dh + 8;
+      } else { titulo('OBSERVACIONES DE ORDEN GENERAL Y ESTADO', true, 40); }
+      doc.setDrawColor(...LINEA); doc.setLineWidth(0.25);
+      for (let i = 0; i < 4; i++) { doc.line(X, y + i * 8, R, y + i * 8); }
+      y += 4 * 8 + 10;
+
+      const firma = d.firma || null;
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(...NEGRO);
+      doc.text('A t e n t a m e n t e', X + W / 2, y, { align: 'center' });
+      y += 6;
+      if (firma?.resguardante) { try { doc.addImage(firma.resguardante, 'PNG', X + W / 2 - 30, y, 60, 22); } catch { /* firma ilegible */ } }
+      y += 26;
+      doc.setDrawColor(...NEGRO); doc.setLineWidth(0.4); doc.line(X + 5, y, R - 5, y);
+      doc.setFont('helvetica', 'bold'); doc.setFontSize(10); doc.text(String(per.nombre || '').toUpperCase(), X + W / 2, y + 5, { align: 'center' });
+      doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...GRIS);
+      doc.text([per.puesto, 'Nombre, Cargo y Firma'].filter((t: any) => t).join(' · '), X + W / 2, y + 9.5, { align: 'center' });
+      y += 22;
+
+      // Vo. Bo. de Recursos Materiales y quien lo registra en DOZZER
+      const firmaChica = (fx: number, w: number, nombre: string, rol: string, imagen?: string) => {
+        if (imagen) { try { doc.addImage(imagen, 'PNG', fx + 8, y, w - 16, 18); } catch { /* firma ilegible */ } }
+        doc.setDrawColor(...NEGRO); doc.setLineWidth(0.3); doc.line(fx + 4, y + 21, fx + w - 4, y + 21);
+        doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); doc.setTextColor(...NEGRO);
+        doc.text(String(nombre || '').toUpperCase(), fx + w / 2, y + 25, { align: 'center' });
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...GRIS);
+        doc.text(rol, fx + w / 2, y + 29, { align: 'center' });
+      };
+      firmaChica(X, W / 2, d.recursosNombre || 'Juan Carlos Zuno Muñiz', 'Vo. Bo. ' + String(d.recursosCargo || 'Jefe de Recursos Materiales'), firma?.recursos);
+      firmaChica(X + W / 2, W / 2, firma?.responsableNombre || '', 'Registra', firma?.responsable);
+      if (firma?.fecha) {
+        doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(...GRIS);
+        doc.text((firma.papel ? 'Firmado en papel · registrado en DOZZER el ' : 'Firmado en DOZZER el ') + firma.fecha, X + W / 2, y + 37, { align: 'center' });
+      }
+      if (d.requiereNuevaFirma && !firma) {
+        doc.setFont('helvetica', 'italic'); doc.setFontSize(7.5); doc.setTextColor(189, 75, 82);
+        doc.text('Los vehículos cambiaron después de firmarse: este resguardo requiere firmarse de nuevo.', X + W / 2, y + 37, { align: 'center' });
+      }
+    });
 
     const paginas = doc.getNumberOfPages();
-    const ahora = new Date();
-    const sello = ahora.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' }) + ' ' +
-      ahora.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', hour12: false });
     for (let i = 1; i <= paginas; i++) {
       doc.setPage(i);
       if (d.historico) this.marcaAgua(doc, 'HISTÓRICO', [110, 125, 145], 165);
-      doc.setDrawColor(...LINEA); doc.setLineWidth(0.3); doc.line(X, 264, R, 264);
       doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(...GRIS);
-      doc.text('RESGUARDO VEHICULAR DOZZER · Control 360 DOZZER', X, 269);
-      doc.text('Folio ' + (d.folio || '') + ' · Página ' + i + ' de ' + paginas + ' · Generado el ' + sello, R, 269, { align: 'right' });
+      doc.text('RESGUARDO VEHICULAR DOZZER · Folio ' + (d.folio || 'por asignar') + ' · Página ' + i + ' de ' + paginas, X + W / 2, 270, { align: 'center' });
     }
     return doc.output('blob');
   }
