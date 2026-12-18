@@ -3713,9 +3713,7 @@ export class ResguardosComponent implements OnChanges {
 
       <!-- LOGIN -->
       <section class="lg-screen" *ngIf="!logged">
-        <aside class="lg-foto">
-          <img class="lg-banner" src="banner-control360.jpg" alt="Control 360 DOZZER · Todo bajo control, en una sola vuelta">
-        </aside>
+        <aside class="lg-foto" role="img" aria-label="Control 360 DOZZER · Todo bajo control, en una sola vuelta"></aside>
         <div class="lg-lado">
         <form class="lg-card" (ngSubmit)="doLogin()" autocomplete="on">
 
@@ -9282,9 +9280,7 @@ export class ResguardosComponent implements OnChanges {
 
     /* ---------- LOGIN ---------- */
     .lg-screen{min-height:100vh;min-height:100dvh;background:#fff;display:flex}
-    .lg-foto{flex:0 0 56%;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;padding:32px;box-sizing:border-box;background:#0b1b3a}
-    .lg-foto::before{content:"";position:absolute;inset:-40px;background:url(/banner-control360.jpg) center/cover no-repeat;filter:blur(28px) brightness(.45)}
-    .lg-banner{position:relative;display:block;width:100%;height:auto;max-height:100%;object-fit:contain;border-radius:16px;box-shadow:0 24px 60px #00000080;animation:fadeUp .6s ease backwards}
+    .lg-foto{flex:0 0 56%;background:#061430 url(/login-control360.jpg) center top/cover no-repeat}
     .lg-placa{margin:0 40px 40px;padding:26px 30px;background:#0b1b3aeb;border-radius:18px;display:flex;flex-direction:column;gap:14px;max-width:520px;animation:fadeUp .6s ease backwards}
     .lg-placa img{height:52px;width:auto;align-self:flex-start}
     .lg-placa p{margin:0;font-size:18px;line-height:1.5;color:#e2e8f0}.lg-placa b{color:#fb923c;font-weight:600}
@@ -9346,7 +9342,7 @@ export class ResguardosComponent implements OnChanges {
     .lg-footer{margin-top:36px;padding-top:26px;border-top:1px solid #edf0f4;text-align:center}
     .lg-footer p{margin:0 0 8px;font-size:12.5px;font-weight:600;letter-spacing:2.2px;color:#8a95a6}
     .lg-footer b{color:#1f2937;font-weight:800}
-    @media (max-width:860px){.lg-screen{flex-direction:column}.lg-foto{flex:none;padding:14px}.lg-banner{border-radius:12px;box-shadow:0 10px 26px #00000066}.lg-placa{margin:0 16px 16px;padding:14px 18px;gap:6px}.lg-placa img{height:36px}.lg-placa p{font-size:14.5px}.lg-chips{display:none}.lg-lado{padding:28px 20px 32px;align-items:flex-start}.lg-logo-img{display:none}.lg-titles h1{font-size:24px}}
+    @media (max-width:860px){.lg-screen{flex-direction:column}.lg-foto{flex:0 0 280px}.lg-placa{margin:0 16px 16px;padding:14px 18px;gap:6px}.lg-placa img{height:36px}.lg-placa p{font-size:14.5px}.lg-chips{display:none}.lg-lado{padding:28px 20px 32px;align-items:flex-start}.lg-logo-img{display:none}.lg-titles h1{font-size:24px}}
     @keyframes shimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
     @keyframes spin{to{transform:rotate(360deg)}}
     @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
